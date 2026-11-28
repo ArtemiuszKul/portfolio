@@ -38,12 +38,15 @@
         { slug: "vet-clinic", name: "Paws & Meadow" },
         { slug: "law-firm", name: "Aldermont Legal" },
         { slug: "medical-consulting", name: "Clarity Health" },
+        // A real product of mine, not a fictional business: different note in the bar.
+        { slug: "reels-manager", name: "Reels Manager", note: "_ownNotice" },
       ];
       var hub = home + "#work";
       var index = -1;
       PROJECTS.forEach(function (p, i) {
         if (location.pathname.indexOf("/" + p.slug + "/") !== -1) index = i;
       });
+      var noteKey = (index !== -1 && PROJECTS[index].note) || "_demoNotice";
       var esc = function (s) {
         return s.replace(/&/g, "&amp;");
       };
@@ -78,7 +81,7 @@
       var html =
         '<a class="db-home" href="' + hub + '"><span class="db-arrow" aria-hidden="true">←</span><span data-i18n="_allProjects">' + t("_allProjects") + "</span></a>" +
         '<span class="db-chip">DEMO</span>' +
-        '<span class="db-note"><span data-i18n="_demoNotice">' + t("_demoNotice") + "</span>" +
+        '<span class="db-note"><span data-i18n="' + noteKey + '">' + t(noteKey) + "</span>" +
         (index !== -1 ? " · <b>" + esc(PROJECTS[index].name) + "</b>" : "") +
         "</span>";
       if (index !== -1) {

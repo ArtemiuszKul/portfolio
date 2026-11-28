@@ -6,7 +6,7 @@ I build and rebuild websites for small businesses — clear on the first screen,
 
 ## See it in action
 
-Five demo sites for fictional businesses, each in its own style. All work on phones and switch between English, Polish and Russian.
+Five demo sites for fictional businesses, each in its own style, plus the landing page of my own web app. The demos work on phones and switch between English, Polish and Russian.
 
 | Demo | What it shows |
 |---|---|
@@ -15,6 +15,7 @@ Five demo sites for fictional businesses, each in its own style. All work on pho
 | [Paws & Meadow](https://artt-portfolio.vercel.app/projects/vet-clinic/) — vet clinic | Friendly site with online booking by date and time |
 | [Aldermont Legal](https://artt-portfolio.vercel.app/projects/law-firm/) — law firm | Serious, trust-building design with a consultation form |
 | [Clarity Health](https://artt-portfolio.vercel.app/projects/medical-consulting/) — medical consulting | Clean B2B site with services, process and case studies |
+| [Reels Manager](https://artt-portfolio.vercel.app/projects/reels-manager/) — my own web app | Product landing page with interactive demos: swipeable reels, a live translation editor, light and dark themes |
 
 ## What I can do for your business
 
@@ -29,4 +30,4 @@ Write to me through the form at the bottom of the [portfolio page](https://artt-
 
 ---
 
-<sub>All businesses shown are fictional. Built with plain HTML, CSS and JavaScript, hosted on Vercel. Technical notes for developers: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).</sub>
+<sub>The businesses in the five demos are fictional. Built with plain HTML, CSS and JavaScript, hosted on Vercel. Technical notes for developers: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).</sub>

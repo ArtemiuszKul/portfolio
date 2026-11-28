@@ -38,8 +38,8 @@
         { slug: "vet-clinic", name: "Paws & Meadow" },
         { slug: "law-firm", name: "Aldermont Legal" },
         { slug: "medical-consulting", name: "Clarity Health" },
-        // A real product of mine, not a fictional business: different note in the bar.
-        { slug: "reels-manager", name: "Reels Manager", note: "_ownNotice" },
+        // A web app, not a business: its own note in the bar.
+        { slug: "reels-manager", name: "Reels Manager", note: "_appNotice" },
       ];
       var hub = home + "#work";
       var index = -1;

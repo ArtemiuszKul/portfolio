@@ -23,7 +23,7 @@ window.I18N = {
     work: {
       eyebrow: "Selected projects",
       title: "Six projects. Six different faces.",
-      lead: "Five working demos for fictional businesses — fully responsive, in English, Polish and Russian — plus the landing page of my own web app. Open any of them.",
+      lead: "Each project is a working demo. Open any of them — they all work on phones, and the business sites switch between English, Polish and Russian.",
       open: "Open demo",
       p1t: "Sage & Linen — design studio", p1d: "Calm, rounded, sage-and-beige aesthetic for a creative studio. Soft cards, moodboard hero and a project enquiry form.",
       p2t: "Paws & Meadow — vet clinic", p2d: "Warm, friendly clinic site: services, the team, opening hours and an online booking form with real time slots.",
@@ -31,8 +31,8 @@ window.I18N = {
       p4t: "Clarity Health — medical consulting", p4d: "Clean, trustworthy look for a healthcare consultancy: services, a clear process, case studies with numbers and a lead form.",
       p5t: "Wrap Lab — shawarma + AI chat", p5d: "Street-food site with a working AI assistant. Guests ask about the menu, allergens or delivery and get an answer in seconds.",
       featured: "AI integration",
-      k1: "Design studio", k2: "Vet clinic", k3: "Law firm", k4: "Healthcare consulting", k5: "Restaurant · AI chat", k6: "Web app · SaaS", own: "My product",
-      p6t: "Reels Manager — web app for creators", p6d: "Landing page of my own product: an app that collects proven Instagram Reels and rewrites them in six languages. Swipeable cards, a live translation editor and light and dark themes.",
+      k1: "Design studio", k2: "Vet clinic", k3: "Law firm", k4: "Healthcare consulting", k5: "Restaurant · AI chat", k6: "Web app · SaaS",
+      p6t: "Reels Manager — web app for creators", p6d: "Landing page for a web app that collects proven Instagram Reels and rewrites them in six languages. Swipeable cards, a live translation editor and light and dark themes.",
     },
     services: {
       eyebrow: "What I do",
@@ -111,7 +111,7 @@ window.I18N = {
     work: {
       eyebrow: "Wybrane projekty",
       title: "Sześć projektów. Sześć różnych twarzy.",
-      lead: "Pięć działających dem dla fikcyjnych firm — responsywnych, po angielsku, polsku i rosyjsku — oraz strona mojej własnej aplikacji. Otwórz dowolny projekt.",
+      lead: "Każdy projekt to działające demo. Otwórz dowolny — wszystkie działają na telefonie, a strony firm przełączają się między angielskim, polskim i rosyjskim.",
       open: "Otwórz demo",
       p1t: "Sage & Linen — studio projektowe", p1d: "Spokojna, zaokrąglona estetyka w odcieniach szałwii i beżu dla kreatywnego studia. Miękkie karty, moodboard w hero i formularz zapytania.",
       p2t: "Paws & Meadow — klinika weterynaryjna", p2d: "Ciepła, przyjazna strona kliniki: usługi, zespół, godziny otwarcia i rezerwacja online z prawdziwymi godzinami wizyt.",
@@ -119,8 +119,8 @@ window.I18N = {
       p4t: "Clarity Health — doradztwo medyczne", p4d: "Czysty, budzący zaufanie wygląd dla firmy doradczej: usługi, jasny proces, case studies z liczbami i formularz kontaktowy.",
       p5t: "Wrap Lab — szawarma + czat AI", p5d: "Strona street food z działającym asystentem AI. Goście pytają o menu, alergeny czy dostawę i dostają odpowiedź w kilka sekund.",
       featured: "Integracja AI",
-      k1: "Studio projektowe", k2: "Klinika weterynaryjna", k3: "Kancelaria", k4: "Doradztwo medyczne", k5: "Restauracja · czat AI", k6: "Aplikacja webowa · SaaS", own: "Mój produkt",
-      p6t: "Reels Manager — aplikacja dla twórców", p6d: "Strona mojego własnego produktu: aplikacji, która zbiera sprawdzone Instagram Reels i przepisuje je w sześciu językach. Karty do przesuwania, edytor tłumaczeń na żywo, jasny i ciemny motyw.",
+      k1: "Studio projektowe", k2: "Klinika weterynaryjna", k3: "Kancelaria", k4: "Doradztwo medyczne", k5: "Restauracja · czat AI", k6: "Aplikacja webowa · SaaS",
+      p6t: "Reels Manager — aplikacja dla twórców", p6d: "Strona aplikacji webowej, która zbiera sprawdzone Instagram Reels i przepisuje je w sześciu językach. Karty do przesuwania, edytor tłumaczeń na żywo, jasny i ciemny motyw.",
     },
     services: {
       eyebrow: "Czym się zajmuję",
@@ -199,7 +199,7 @@ window.I18N = {
     work: {
       eyebrow: "Избранные проекты",
       title: "Шесть проектов. Шесть разных лиц.",
-      lead: "Пять рабочих демо для вымышленных компаний — адаптированы под телефон, на английском, польском и русском — и лендинг моего собственного веб-приложения. Откройте любой проект.",
+      lead: "Каждый проект — рабочее демо. Откройте любой: все адаптированы под телефон, а сайты компаний переключаются между английским, польским и русским.",
       open: "Открыть демо",
       p1t: "Sage & Linen — дизайн-студия", p1d: "Спокойная эстетика с мягкими скруглениями в оттенках шалфея и беж для творческой студии. Мягкие карточки, мудборд на первом экране и форма заявки.",
       p2t: "Paws & Meadow — ветклиника", p2d: "Тёплый, дружелюбный сайт клиники: услуги, команда, часы работы и онлайн-запись с настоящими слотами времени.",
@@ -207,8 +207,8 @@ window.I18N = {
       p4t: "Clarity Health — медицинский консалтинг", p4d: "Чистый, внушающий доверие стиль для консалтинговой компании: услуги, понятный процесс, кейсы с цифрами и форма заявки.",
       p5t: "Wrap Lab — шаурма + ИИ-чат", p5d: "Сайт стритфуда с работающим ИИ-ассистентом. Гости спрашивают о меню, аллергенах или доставке и получают ответ за секунды.",
       featured: "Интеграция ИИ",
-      k1: "Дизайн-студия", k2: "Ветклиника", k3: "Адвокаты", k4: "Медконсалтинг", k5: "Ресторан · ИИ-чат", k6: "Веб-приложение · SaaS", own: "Мой продукт",
-      p6t: "Reels Manager — веб-приложение для авторов", p6d: "Лендинг моего собственного продукта: приложения, которое собирает успешные Instagram Reels и переписывает их на шести языках. Карточки со свайпом, живой редактор перевода, светлая и тёмная тема.",
+      k1: "Дизайн-студия", k2: "Ветклиника", k3: "Адвокаты", k4: "Медконсалтинг", k5: "Ресторан · ИИ-чат", k6: "Веб-приложение · SaaS",
+      p6t: "Reels Manager — веб-приложение для авторов", p6d: "Лендинг веб-приложения, которое собирает успешные Instagram Reels и переписывает их на шести языках. Карточки со свайпом, живой редактор перевода, светлая и тёмная тема.",
     },
     services: {
       eyebrow: "Чем я занимаюсь",

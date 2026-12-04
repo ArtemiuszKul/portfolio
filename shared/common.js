@@ -40,6 +40,7 @@
         { slug: "medical-consulting", name: "Clarity Health" },
         // A web app, not a business: its own note in the bar.
         { slug: "reels-manager", name: "Reels Manager", note: "_appNotice" },
+        { slug: "peonina", name: "PeoNina" },
       ];
       var hub = home + "#work";
       var index = -1;

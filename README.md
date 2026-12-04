@@ -6,7 +6,7 @@ I build and rebuild websites for small businesses — clear on the first screen,
 
 ## See it in action
 
-Five demo sites for fictional businesses, each in its own style, plus a landing page for a web app. The business sites work on phones and switch between English, Polish and Russian.
+Six demo sites for fictional businesses, each in its own style, plus a landing page for a web app. The business sites work on phones and switch between English, Polish and Russian.
 
 | Demo | What it shows |
 |---|---|
@@ -16,6 +16,7 @@ Five demo sites for fictional businesses, each in its own style, plus a landing 
 | [Aldermont Legal](https://artt-portfolio.vercel.app/projects/law-firm/) — law firm | Serious, trust-building design with a consultation form |
 | [Clarity Health](https://artt-portfolio.vercel.app/projects/medical-consulting/) — medical consulting | Clean B2B site with services, process and case studies |
 | [Reels Manager](https://artt-portfolio.vercel.app/projects/reels-manager/) — web app for creators | Product landing page with interactive demos: swipeable reels, a live translation editor, light and dark themes |
+| [PeoNina](https://artt-portfolio.vercel.app/projects/peonina/) — flower shop | Refined shop design: gallery-style compositions and fine botanical drawings |
 
 ## What I can do for your business
 

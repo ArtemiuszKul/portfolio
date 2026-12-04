@@ -22,7 +22,7 @@ window.I18N = {
     },
     work: {
       eyebrow: "Selected projects",
-      title: "Six projects. Six different faces.",
+      title: "Seven projects. Seven different faces.",
       lead: "Each project is a working demo. Open any of them — they all work on phones, and the business sites switch between English, Polish and Russian.",
       open: "Open demo",
       p1t: "Sage & Linen — design studio", p1d: "Calm, rounded, sage-and-beige aesthetic for a creative studio. Soft cards, moodboard hero and a project enquiry form.",
@@ -31,7 +31,8 @@ window.I18N = {
       p4t: "Clarity Health — medical consulting", p4d: "Clean, trustworthy look for a healthcare consultancy: services, a clear process, case studies with numbers and a lead form.",
       p5t: "Wrap Lab — shawarma + AI chat", p5d: "Street-food site with a working AI assistant. Guests ask about the menu, allergens or delivery and get an answer in seconds.",
       featured: "AI integration",
-      k1: "Design studio", k2: "Vet clinic", k3: "Law firm", k4: "Healthcare consulting", k5: "Restaurant · AI chat", k6: "Web app · SaaS",
+      k1: "Design studio", k2: "Vet clinic", k3: "Law firm", k4: "Healthcare consulting", k5: "Restaurant · AI chat", k6: "Web app · SaaS", k7: "Flower shop",
+      p7t: "PeoNina — flower shop", p7d: "Refined shop design for a flower atelier: an arched hero photo, compositions shown like gallery pieces and fine botanical drawings.",
       p6t: "Reels Manager — web app for creators", p6d: "Landing page for a web app that collects proven Instagram Reels and rewrites them in six languages. Swipeable cards, a live translation editor and light and dark themes.",
     },
     services: {
@@ -110,7 +111,7 @@ window.I18N = {
     },
     work: {
       eyebrow: "Wybrane projekty",
-      title: "Sześć projektów. Sześć różnych twarzy.",
+      title: "Siedem projektów. Siedem różnych twarzy.",
       lead: "Każdy projekt to działające demo. Otwórz dowolny — wszystkie działają na telefonie, a strony firm przełączają się między angielskim, polskim i rosyjskim.",
       open: "Otwórz demo",
       p1t: "Sage & Linen — studio projektowe", p1d: "Spokojna, zaokrąglona estetyka w odcieniach szałwii i beżu dla kreatywnego studia. Miękkie karty, moodboard w hero i formularz zapytania.",
@@ -119,7 +120,8 @@ window.I18N = {
       p4t: "Clarity Health — doradztwo medyczne", p4d: "Czysty, budzący zaufanie wygląd dla firmy doradczej: usługi, jasny proces, case studies z liczbami i formularz kontaktowy.",
       p5t: "Wrap Lab — szawarma + czat AI", p5d: "Strona street food z działającym asystentem AI. Goście pytają o menu, alergeny czy dostawę i dostają odpowiedź w kilka sekund.",
       featured: "Integracja AI",
-      k1: "Studio projektowe", k2: "Klinika weterynaryjna", k3: "Kancelaria", k4: "Doradztwo medyczne", k5: "Restauracja · czat AI", k6: "Aplikacja webowa · SaaS",
+      k1: "Studio projektowe", k2: "Klinika weterynaryjna", k3: "Kancelaria", k4: "Doradztwo medyczne", k5: "Restauracja · czat AI", k6: "Aplikacja webowa · SaaS", k7: "Kwiaciarnia",
+      p7t: "PeoNina — kwiaciarnia", p7d: "Elegancki projekt sklepu dla pracowni florystycznej: zdjęcie w łuku na pierwszym ekranie, kompozycje pokazane jak dzieła w galerii i delikatne rysunki botaniczne.",
       p6t: "Reels Manager — aplikacja dla twórców", p6d: "Strona aplikacji webowej, która zbiera sprawdzone Instagram Reels i przepisuje je w sześciu językach. Karty do przesuwania, edytor tłumaczeń na żywo, jasny i ciemny motyw.",
     },
     services: {
@@ -198,7 +200,7 @@ window.I18N = {
     },
     work: {
       eyebrow: "Избранные проекты",
-      title: "Шесть проектов. Шесть разных лиц.",
+      title: "Семь проектов. Семь разных лиц.",
       lead: "Каждый проект — рабочее демо. Откройте любой: все адаптированы под телефон, а сайты компаний переключаются между английским, польским и русским.",
       open: "Открыть демо",
       p1t: "Sage & Linen — дизайн-студия", p1d: "Спокойная эстетика с мягкими скруглениями в оттенках шалфея и беж для творческой студии. Мягкие карточки, мудборд на первом экране и форма заявки.",
@@ -207,7 +209,8 @@ window.I18N = {
       p4t: "Clarity Health — медицинский консалтинг", p4d: "Чистый, внушающий доверие стиль для консалтинговой компании: услуги, понятный процесс, кейсы с цифрами и форма заявки.",
       p5t: "Wrap Lab — шаурма + ИИ-чат", p5d: "Сайт стритфуда с работающим ИИ-ассистентом. Гости спрашивают о меню, аллергенах или доставке и получают ответ за секунды.",
       featured: "Интеграция ИИ",
-      k1: "Дизайн-студия", k2: "Ветклиника", k3: "Адвокаты", k4: "Медконсалтинг", k5: "Ресторан · ИИ-чат", k6: "Веб-приложение · SaaS",
+      k1: "Дизайн-студия", k2: "Ветклиника", k3: "Адвокаты", k4: "Медконсалтинг", k5: "Ресторан · ИИ-чат", k6: "Веб-приложение · SaaS", k7: "Цветочный магазин",
+      p7t: "PeoNina — цветочный магазин", p7d: "Изысканный дизайн магазина для цветочной мастерской: фото в арке на первом экране, композиции как экспонаты галереи и тонкие ботанические рисунки.",
       p6t: "Reels Manager — веб-приложение для авторов", p6d: "Лендинг веб-приложения, которое собирает успешные Instagram Reels и переписывает их на шести языках. Карточки со свайпом, живой редактор перевода, светлая и тёмная тема.",
     },
     services: {

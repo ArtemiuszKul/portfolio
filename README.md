@@ -6,11 +6,12 @@ I build and rebuild websites for small businesses — clear on the first screen,
 
 ## See it in action
 
-Six demo sites for fictional businesses, each in its own style, plus a landing page for a web app. The business sites work on phones and switch between English, Polish and Russian.
+Six demo sites for fictional businesses, each in its own style, plus a working CRM and a landing page for a web app. The business sites work on phones and switch between English, Polish and Russian.
 
 | Demo | What it shows |
 |---|---|
 | [Wrap Lab](https://artt-portfolio.vercel.app/projects/shawarma-ai/) — shawarma bar | **AI chat assistant** that answers questions about the menu, allergens and delivery |
+| [Sortroom](https://artt-portfolio.vercel.app/projects/sortroom/) — CRM | **Working business system**: client mail sorted into tasks, Excel files checked against the database, error reports and ready import templates |
 | [Sage & Linen](https://artt-portfolio.vercel.app/projects/studio-sage/) — design studio | Calm, soft design with a project enquiry form |
 | [Paws & Meadow](https://artt-portfolio.vercel.app/projects/vet-clinic/) — vet clinic | Friendly site with online booking by date and time |
 | [Aldermont Legal](https://artt-portfolio.vercel.app/projects/law-firm/) — law firm | Serious, trust-building design with a consultation form |

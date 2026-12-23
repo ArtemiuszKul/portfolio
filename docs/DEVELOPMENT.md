@@ -6,6 +6,7 @@ A portfolio home page plus five working demo landing pages in different styles. 
 | Demo | Style | Highlights |
 |---|---|---|
 | [`projects/shawarma-ai`](../projects/shawarma-ai/) | Bold street food | **AI chat assistant** (Google Gemini, free tier), streamed replies, menu filters |
+| [`projects/sortroom`](../projects/sortroom/) | Dark glass + orange, iOS-like | CRM that runs in the browser: mail, tasks, Excel comparison, reports, templates, shortcuts |
 | [`projects/studio-sage`](../projects/studio-sage/) | Calm, rounded, sage + beige | Design studio, soft cards, enquiry form |
 | [`projects/vet-clinic`](../projects/vet-clinic/) | Friendly, green + beige | Vet clinic, SVG illustration, online booking with time slots |
 | [`projects/law-firm`](../projects/law-firm/) | Navy + gold, serif | Law firm, animated counters, consultation form with consent |
@@ -22,6 +23,16 @@ All businesses are fictional. Each demo has a fixed top bar with a DEMO label, "
 - `api/contact.js` — delivers the home page contact form to your inbox via [Resend](https://resend.com).
 - Photos live in each demo's `img/` folder. Home page project covers are screenshots of each demo's first screen (`assets/covers/`); set `COVER_MODE = "photos"` in `assets/main.js` to use the photos instead.
 - `projects/shawarma-ai/menu.js` — one menu file used by the page, the demo answers and the AI system prompt.
+
+### Sortroom (the CRM demo)
+
+Everything runs in the browser, there is no server part and nothing is uploaded.
+
+- `data.js` — invented clients, letters and tables. Keep it that way: no real client data in this public repository.
+- `checks.js` — the rules: errors inside a file, trust checks for system exports, comparison of a client's table with the system.
+- `xlsx.js` — reads .xlsx/.csv and writes .xlsx without libraries.
+- `app.js` — state, views and keyboard shortcuts; `translations.js` — interface texts.
+- Only the personal to-do list is saved (`localStorage`); the rest resets on reload.
 
 ## Run locally
 

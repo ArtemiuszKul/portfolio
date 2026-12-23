@@ -34,6 +34,8 @@
       // Same order as the project grid on the portfolio home page.
       var PROJECTS = [
         { slug: "shawarma-ai", name: "Wrap Lab" },
+        // A CRM that works in the browser with invented data.
+        { slug: "sortroom", name: "Sortroom", note: "_crmNotice" },
         { slug: "studio-sage", name: "Sage & Linen" },
         { slug: "vet-clinic", name: "Paws & Meadow" },
         { slug: "law-firm", name: "Aldermont Legal" },

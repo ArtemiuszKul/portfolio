@@ -6,7 +6,7 @@ A portfolio home page plus five working demo landing pages in different styles. 
 | Demo | Style | Highlights |
 |---|---|---|
 | [`projects/shawarma-ai`](../projects/shawarma-ai/) | Bold street food | **AI chat assistant** (Google Gemini, free tier), streamed replies, menu filters |
-| [`projects/sortroom`](../projects/sortroom/) | Dark glass + orange, iOS-like | CRM that runs in the browser: mail, tasks, Excel comparison, reports, templates, shortcuts |
+| [`projects/sortroom`](../projects/sortroom/) | Warm paper, serif headings, the orange dot marks what needs an answer | CRM that runs in the browser: mail, tasks, Excel comparison, reports, templates, shortcuts |
 | [`projects/studio-sage`](../projects/studio-sage/) | Calm, rounded, sage + beige | Design studio, soft cards, enquiry form |
 | [`projects/vet-clinic`](../projects/vet-clinic/) | Friendly, green + beige | Vet clinic, SVG illustration, online booking with time slots |
 | [`projects/law-firm`](../projects/law-firm/) | Navy + gold, serif | Law firm, animated counters, consultation form with consent |

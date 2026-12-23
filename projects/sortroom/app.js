@@ -52,6 +52,7 @@
     back: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
     arrow: '<path d="M5 12h13m-4.5-4.5L18 12l-4.5 4.5"/>',
     plus: '<path d="M12 5.5v13M5.5 12h13"/>',
+    more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
     fold: '<path d="m7 10 5 5 5-5"/>',
     pin: '<path d="M12 8v4.5l3 1.8"/><circle cx="12" cy="12" r="8"/>',
   };
@@ -75,7 +76,7 @@
     uploads: [], openGroup: null, hold: {}, version: 0, loading: false, reading: false,
     tpl: { price: [{ id: "20417", val: "14,20" }, { id: "41055", val: "225" }], vat: [], name: [], ean: [], archive: [] },
     route: { mail: false, ask: false, file: false },
-    todos: loadTodos(), todoOpen: false, sheet: null,
+    todos: loadTodos(), sheet: null, open: {}, col: null, flash: null, fileError: "",
   };
 
   function loadTodos() {
@@ -199,27 +200,34 @@
   const tplHead = () => ["ID", t("cmp.name"), t("cmp.price"), t("cmp.vat") + " %", "EAN"];
   const tplLine = (r) => [r.id || "", r.name ? tr(r.name) : "", r.price === undefined ? "" : r.price, r.vat === undefined ? "" : r.vat, r.ean || ""];
 
-  function letterOf(task) {
-    if (task.letterEdit) return task.letterEdit;
+  // One list of questions for the letter and for its counter. Two rows with one ID are one question.
+  function questionsOf(task) {
     const points = [];
     const twins = {};
     itemsOf(task).forEach((i) => {
       if (i.kind === "same" || i.decision !== "ask") return;
+      const add = (key, v) => points.push({ key: i.twin ? "twin" + i.twin : i.key, text: t("letter." + key, v) });
       const d = i.diffs[0] || {};
       const v = { name: tr(i.name), id: i.id, row: i.row, from: show(d.field, d.from), to: show(d.field, d.to) };
       if (i.reason === "twice") {
         if (twins[i.id]) return;
         twins[i.id] = true;
         const both = itemsOf(task).filter((x) => x.twin === i.twin).map((x) => money(x.diffs[0].to));
-        return points.push(t("letter.twice", Object.assign(v, { a: both[0], b: both[1] })));
+        return add("twice", Object.assign(v, { a: both[0], b: both[1] }));
       }
-      if (i.reason === "unknown") return points.push(i.near ? t("letter.unknown", Object.assign(v, { near: i.near.id + ", " + tr(i.near.name) })) : t("letter.unknown0", v));
-      if (i.reason) return points.push(t("letter." + i.reason, v));
-      points.push(t("letter.other", Object.assign(v, { field: t("cmp." + d.field).toLowerCase() })));
+      if (i.reason === "unknown") return i.near ? add("unknown", Object.assign(v, { near: i.near.id + ", " + tr(i.near.name) })) : add("unknown0", v);
+      if (i.reason) return add(i.reason, v);
+      add("other", Object.assign(v, { field: t("cmp." + d.field).toLowerCase() }));
     });
+    return points;
+  }
+
+  function letterOf(task) {
+    if (task.letterEdit) return task.letterEdit;
+    const points = questionsOf(task);
     const head = { file: D.files[task.file].name, changes: many(countOf(task).use, "changes") };
     if (!points.length) return t("letter.clear", head) + "\n\n" + t("letter.end");
-    return t("letter.start", head) + "\n\n" + points.map((p, n) => n + 1 + ". " + p).join("\n") + "\n\n" + t("letter.end");
+    return t("letter.start", head) + "\n\n" + points.map((p, n) => n + 1 + ". " + p.text).join("\n") + "\n\n" + t("letter.end");
   }
 
   function decide(task, key, value) {
@@ -230,13 +238,20 @@
     if (item.twin && value === "use") itemsOf(task).forEach((i) => { if (i.twin === item.twin && i !== item) i.decision = "keep"; });
     task.letterEdit = null;
     S.route.ask = true;
+    S.flash = item.near ? item.near.id : item.id;
+    // The row may leave the current filter: the focus goes to the next one, or back to the filter.
+    const at = $$(".cmp-row").findIndex((r) => r.dataset.row === key);
+    const inRow = document.activeElement.closest(".cmp-row");
     render();
+    if (!inRow || $('.cmp-row[data-row="' + key + '"]')) return;
+    const rows = $$(".cmp-row");
+    (rows[Math.min(at, rows.length - 1)] || $('[data-do="cmp-filter"][aria-pressed="true"]')).focus();
   }
 
   // ---- Small pieces ------------------------------------------------------------
   const KIND = { quick: "quickLong", long: "longLong", data: "dataLong" };
   const WHY = { table: "whyTable", bill: "whyBill", question: "whyQuestion", stages: "whyStages" };
-  const chip = (type) => html`<span class="chip chip-${type}">${t("mail." + type)}</span>`;
+  const chip = (type) => html`<span class="chip">${t("mail." + type)}</span>`;
   const seg = (action, value, options, label) => html`<div class="seg" role="group" aria-label="${label}">${options.map((o) => html`<button type="button" data-do="${action}" data-val="${o[0]}" data-key="${action + o[0]}" aria-pressed="${String(value === o[0])}">${o[1]}${o[2] !== undefined && html`<b>${o[2]}</b>`}</button>`)}</div>`;
   const dueText = (days) => (days <= 0 ? t("tasks.today") : days === 1 ? t("tasks.tomorrow") : t("tasks.till", { d: dayFrom(days) }));
   const mailTime = (m) => (m.day === 0 ? m.time : dayFrom(m.day, { day: "numeric", month: "short" }));
@@ -246,21 +261,43 @@
     return { sum: sum, ok: Math.abs(sum - b.net) < 0.01 };
   };
 
+  /* opts.numbers: row numbers of the client's file; opts.marks: { row: [columns] } still in question;
+     opts.tight: hide columns without a single value; opts.flash: ID that has just changed */
   function paperSheet(head, lines, opts) {
-    return html`<div class="paper sheet-paper" data-scroll="${opts.key}" tabindex="0" role="region" aria-label="${opts.label}"><table>
-      <thead><tr class="abc" aria-hidden="true"><td></td>${head.map((h, i) => html`<td>${X.colName(i)}</td>`)}</tr>
-      <tr><td class="no" aria-hidden="true">1</td>${head.map((h) => html`<th scope="col">${h}</th>`)}</tr></thead>
-      <tbody>${lines.map((r, i) => html`<tr><td class="no" aria-hidden="true">${i + 2}</td>${r.map((v, c) => html`<td class="${typeof v === "number" ? "n" : ""}">${typeof v === "number" && c === 2 ? money(v) : v}</td>`)}</tr>`)}</tbody></table></div>`;
+    const cols = head.map((h, c) => c).filter((c) => !opts.tight || c === 0 || lines.some((r) => r[c] !== ""));
+    const marks = opts.marks || {};
+    return html`<div class="paper sheet-paper ${opts.marks ? "has-marks" : ""}" data-scroll="${opts.key}" tabindex="0" role="region" aria-label="${opts.label}"><table>
+      <thead><tr><td class="no"></td>${cols.map((c) => html`<th scope="col" class="${c === 2 || c === 3 ? "n" : ""}">${head[c]}</th>`)}</tr></thead>
+      <tbody>${lines.map((r, i) => {
+        const no = opts.numbers ? opts.numbers[i] : i + 2;
+        const hits = marks[no];
+        return html`<tr class="${hits ? "is-marked" : ""} ${opts.flash && opts.flash === r[0] ? "flash" : ""}"><td class="no ${hits ? "is-mark" : ""}">${no}</td>${cols.map((c) => html`<td class="${c === 2 || c === 3 ? "n" : ""} ${hits && hits.includes(c) ? "hit" : ""}">${typeof r[c] === "number" && c === 2 ? money(r[c]) : r[c] === "" && hits && hits.includes(c) ? t("cmp.empty") : r[c]}</td>`)}</tr>`;
+      })}</tbody></table></div>`;
   }
+  const COL = { name: 1, price: 2, vat: 3, ean: 4 };
+  function marksOf(task) {
+    const out = {};
+    itemsOf(task).forEach((i) => {
+      if (i.kind === "same" || i.decision !== "ask") return;
+      const cols = i.reason === "unknown" || i.isNew ? [0] : i.diffs.map((d) => COL[d.field]);
+      out[i.row] = (out[i.row] || []).concat(cols);
+    });
+    return out;
+  }
+  const pair = (a, b, labels) => html`<span class="pair"><span><small>${t(labels ? labels[0] : "cmp.inSystem")}</small>${a}</span><span class="to"><small>${t(labels ? labels[1] : "cmp.inFile")}</small>${b}</span></span>`;
 
-  function todoHtml(place) {
-    const left = S.todos.filter((x) => !x.done).length;
-    return html`<ul class="todo">${S.todos.map((x) => html`<li class="${x.done ? "is-done" : ""}">
+  const todoItem = (x, place, del) => html`<li class="${x.done ? "is-done" : ""}">
         <label><input type="checkbox" data-todo="${x.id}" data-key="${place}todo${x.id}" ${x.done && new Raw("checked")} /><span class="tick">${icon("check")}</span><span class="txt">${tr(x.text)}</span></label>
-        <button type="button" class="ghost-x" data-do="todo-del" data-id="${x.id}" aria-label="${t("todo.remove")}: ${tr(x.text)}">${icon("stop")}</button></li>`)}</ul>
-      ${!S.todos.length && html`<p class="quiet">${t("todo.none")}</p>`}
-      <form class="add" data-form="todo"><input name="text" data-key="${place}add" maxlength="140" autocomplete="off" placeholder="${t("todo.place")}" aria-label="${t("todo.place")}" /><button type="submit" class="round" aria-label="${t("todo.add")}">${icon("plus")}</button></form>
-      <p class="quiet small">${t("todo.count", { n: left })} ${t("todo.saved")}</p>`;
+        ${del && html`<button type="button" class="ghost-x" data-do="todo-del" data-id="${x.id}" aria-label="${t("todo.remove")}: ${tr(x.text)}">${icon("stop")}</button>`}</li>`;
+  // A folded block that stays open or closed between renders
+  const fold = (key, title, body) => html`<details class="fold" data-fold="${key}" ${S.open[key] && new Raw("open")}><summary data-key="fold${key}">${title}${icon("fold")}</summary>${body}</details>`;
+  function todoHtml() {
+    const active = S.todos.filter((x) => !x.done);
+    const done = S.todos.filter((x) => x.done);
+    return html`<form class="add" data-form="todo"><input name="text" data-key="sadd" maxlength="140" autocomplete="off" placeholder="${t("todo.place")}" aria-label="${t("todo.place")}" /><button type="submit" class="round" aria-label="${t("todo.add")}">${icon("plus")}</button></form>
+      ${active.length ? html`<ul class="todo">${active.map((x) => todoItem(x, "s", true))}</ul>` : html`<p class="quiet">${t("todo.none")}</p>`}
+      ${done.length > 0 && fold("done", t("todo.done", { n: done.length }), html`<ul class="todo">${done.map((x) => todoItem(x, "s", true))}</ul>`)}
+      <p class="quiet small">${t("todo.saved")}</p>`;
   }
 
   // ---- Views -------------------------------------------------------------------
@@ -276,7 +313,7 @@
     const wait = [];
     tables.forEach((x) => {
       const c = countOf(x);
-      wait.push({ href: "#/tasks/" + x.id, title: tr(x.title), who: client(x).name, note: html`${c.ask > 0 && html`<b class="hot">${many(c.ask, "questions")}</b>`} ${many(c.use, "changes")}`, go: t("today.check") });
+      wait.push({ href: "#/tasks/" + x.id, title: tr(x.title), who: client(x).name, note: html`${c.ask > 0 && html`<b class="hot">${many(questionsOf(x).length, "questions")}</b>`} ${many(c.use, "changes")}`, go: t("today.check") });
     });
     open.filter((x) => x.bill && !billCheck(D.bills[x.bill]).ok).forEach((x) => {
       wait.push({ href: "#/mail/" + x.id, title: t("today.billBad", { no: D.bills[x.bill].no }), who: client(x).name, note: "", go: t("today.open") });
@@ -284,39 +321,48 @@
     S.imports.filter((i) => verdictOf(i) === "hold").forEach((i) => {
       wait.push({ href: "#/security/" + i.id, title: t("today.importHold", { name: importName(i) }), who: t("nav.security"), note: "", go: t("today.look") });
     });
-    const lead = tables.find((x) => !S.route.file || x.id !== "m1");
-    const rest = wait.filter((w) => !lead || w.href !== "#/tasks/" + lead.id);
-    const left = S.todos.filter((x) => !x.done).length;
+    const lead = leadOf(tables, open);
+    const rest = wait.filter((w) => !lead || w.href !== lead.href);
+    const todos = S.todos.filter((x) => !x.done);
     return html`<div class="today">
-      <p class="hello">${tables.length ? tHtml("today.line", { mails: mailLink, tables: link("#/tasks", many(tables.length, "tables")), questions: link("#/tasks/" + tables[0].id, many(asks, "questions")) }) : tHtml("today.calm", { mails: mailLink })}</p>
+      <p class="hello">${tables.length ? tHtml("today.line", { mails: mailLink, tables: link("#/tasks", many(tables.length, "tables")), questions: link("#/tasks", many(asks, "rows")) }) : tHtml("today.calm", { mails: mailLink })}</p>
       <div class="today-col">${lead && leadBox(lead)}
-      <section class="win glass wait"><div class="win-head"><h2>${t(lead ? "today.also" : "today.wait")}</h2></div>
-        <div class="win-body" data-scroll="wait">${rest.length ? html`<ul class="lines">${rest.map((w) => html`<li><a class="line" href="${w.href}" data-nav data-key="w${w.href}"><span class="line-main"><strong>${w.title}</strong><span class="quiet">${w.who}</span></span><span class="line-note">${w.note}</span><span class="go">${w.go}</span></a></li>`)}</ul>` : html`<p class="quiet pad">${t("today.waitNone")}</p>`}</div></section></div>
-      <div class="today-col"><section class="win glass data-win"><div class="win-head"><h2>${t("today.data")}</h2></div>
+      <section class="win wait"><div class="win-head"><h2>${t(lead ? "today.also" : "today.wait")}</h2></div>
+        ${rest.length ? html`<ul class="lines">${rest.map((w) => html`<li><a class="line" href="${w.href}" data-nav data-key="w${w.href}"><span class="line-main"><strong>${w.title}</strong><span class="quiet">${w.who}</span></span><span class="line-note">${w.note}</span><span class="go">${w.go}</span></a></li>`)}</ul>` : html`<p class="quiet pad">${t("today.waitNone")}</p>`}</section></div>
+      <div class="today-col"><section class="win data-win"><div class="win-head"><h2>${t("today.data")}</h2></div>
         <ul class="lines">${S.imports.map((i) => html`<li><a class="line slim" href="#/security/${i.id}"><span class="line-main"><strong>${importName(i)}</strong><span class="quiet">${importTime(i)}</span></span>${state(verdictOf(i))}</a></li>`)}</ul></section>
-      <section class="win glass todo-win ${S.todoOpen ? "is-open" : ""}"><button type="button" class="win-head fold" data-do="todo-fold" data-key="todofold" aria-expanded="${String(S.todoOpen)}"><h2>${t("head.todo")}</h2><b class="tag">${left}</b>${icon("fold")}</button>
-        ${S.todoOpen && html`<div class="win-body pad" data-scroll="todo">${todoHtml("t")}</div>`}</section></div>
+      <section class="win todo-win"><div class="win-head"><h2>${t("head.todo")}</h2></div><div class="pad">
+        ${todos.length ? html`<ul class="todo">${todos.slice(0, 2).map((x) => todoItem(x, "t"))}</ul>` : html`<p class="quiet">${t("todo.none")}</p>`}
+        <button type="button" class="link small" data-do="todo" data-key="todoall">${t("today.allTodo", { n: todos.length })}</button></div></section></div>
     </div>`;
   };
 
-  // The one task to start with: the most doubtful value of the table and the next step.
-  function leadBox(x) {
-    const c = countOf(x);
-    const asks = itemsOf(x).filter((i) => i.kind !== "same" && i.decision === "ask");
-    const item = asks.find((i) => i.reason === "jump") || asks.find((i) => i.diffs.length && !i.isNew);
-    const first = x.id === "m1";
-    const seen = first ? S.route.mail : !mailBy(x.id).unread;
-    const asked = first ? S.route.ask : !c.ask;
-    const rows = many(D.files[x.file].rows.length, "rows");
-    const steps = [["#/mail/" + x.id, t("today.r1"), seen], ["#/tasks/" + x.id, t("today.r2", { rows: rows }), asked], ["#/tasks/" + x.id, t("today.r3"), false]];
-    const at = steps.findIndex((s) => !s[2]);
-    const tab = (i) => (i === 2 ? new Raw('data-tab="template"') : "");
-    return html`<section class="win glass lead"><p class="lead-who"><strong>${client(x).name}</strong><span class="quiet">${tr(x.title)}</span></p>
-      ${item && html`<p class="lead-item">${tr(item.name)}${diffHtml(item.diffs[0])}</p><p class="lead-why">${reasonOf(item)}</p>`}
-      <div class="lead-steps"><a class="btn btn-hot" href="${steps[at][0]}" data-nav data-key="lead" ${tab(at)}>${steps[at][1]}</a>
-        <ol>${steps.map((s, i) => i !== at && html`<li class="${s[2] ? "is-done" : ""}"><a href="${s[0]}" ${tab(i)}>${icon(s[2] ? "check" : "arrow")}${s[1]}</a></li>`)}</ol></div></section>`;
+  // The line to start with: a doubtful value from a client's table, then a wrong invoice, then a stopped export.
+  function leadOf(tables, open) {
+    const x = tables.find((k) => (k.id === "m1" ? !S.route.file : countOf(k).ask));
+    if (x) {
+      const asks = itemsOf(x).filter((i) => i.kind !== "same" && i.decision === "ask");
+      const item = asks.find((i) => i.reason === "jump") || asks.find((i) => i.diffs.length && !i.isNew);
+      const demo = x.id === "m1";
+      const steps = [["#/mail/" + x.id, t("today.r1"), demo ? S.route.mail : !mailBy(x.id).unread], ["#/tasks/" + x.id, t("today.r2", { rows: many(D.files[x.file].rows.length, "rows") }), demo ? S.route.ask : false], ["#/tasks/" + x.id, t("today.r3"), false]];
+      const d = item && item.diffs[0];
+      return { href: "#/tasks/" + x.id, who: client(x).name, what: D.files[x.file].name, steps: steps, item: item && { no: item.row, name: tr(item.name), pair: pair(show(d.field, d.from), show(d.field, d.to)), why: reasonOf(item), fate: t("today.fate") } };
+    }
+    const b = open.find((k) => k.bill && !billCheck(D.bills[k.bill]).ok);
+    if (b) {
+      const bill = D.bills[b.bill];
+      return { href: "#/mail/" + b.id, who: client(b).name, what: bill.name, steps: [["#/mail/" + b.id, t("today.open"), false]], item: { no: "", name: bill.no, pair: pair(money(billCheck(bill).sum), money(bill.net), ["bill.byLines", "bill.onBill"]), why: t("bill.badHint") } };
+    }
+    return null;
   }
-  const diffHtml = (d) => html`<span class="d"><small>${t("cmp." + d.field)}</small> <s>${show(d.field, d.from)}</s>${icon("arrow")}<em>${show(d.field, d.to)}</em></span>`;
+  function leadBox(l) {
+    const at = l.steps.findIndex((s) => !s[2]);
+    const tab = (i) => (i === 2 ? new Raw('data-tab="template"') : "");
+    return html`<section class="win lead"><p class="lead-who"><strong>${l.who}</strong><span class="quiet">${l.what}</span></p>
+      ${l.item && html`<div class="excerpt"><span class="no is-mark">${l.item.no}</span><h2>${l.item.name}</h2>${l.item.pair}</div><div class="lead-why"><p>${l.item.why}</p>${l.item.fate && html`<p>${l.item.fate}</p>`}</div>`}
+      <div class="lead-steps"><a class="btn btn-hot" href="${l.steps[at][0]}" data-nav data-key="lead" ${tab(at)}>${l.steps[at][1]}</a>
+        <ol>${l.steps.map((s, i) => i !== at && html`<li class="${s[2] ? "is-done" : ""}"><a href="${s[0]}" ${tab(i)}>${icon(s[2] ? "check" : "arrow")}${s[1]}</a></li>`)}</ol></div></section>`;
+  }
 
   const state = (v) => html`<span class="state state-${v}">${icon(v === "hold" ? "stop" : v === "ok" ? "check" : "ask")}<span>${t(v === "hold" ? "sec.hold" : v === "ok" ? "sec.sOk" : "sec.sWarn")}</span></span>`;
 
@@ -325,27 +371,27 @@
     const m = mailBy(S.param) || list[0];
     const n = (k) => S.mails.filter((x) => x.sort === k).length;
     return html`<div class="split mail ${S.param ? "has-detail" : ""}">
-      <section class="win glass list-win"><div class="win-head">${seg("mail-filter", S.mailFilter, [["all", t("mail.all")], ["quick", t("mail.quick"), n("quick")], ["long", t("mail.long"), n("long")], ["data", t("mail.data"), n("data")]], t("cmp.kinds"))}</div>
+      <section class="win list-win"><div class="win-head">${seg("mail-filter", S.mailFilter, [["all", t("mail.all")], ["quick", t("mail.quick"), n("quick")], ["long", t("mail.long"), n("long")], ["data", t("mail.data"), n("data")]], t("cmp.kinds"))}</div>
         <div class="win-body" data-scroll="mails"><ul class="mails">${list.map((x) => html`<li><a href="#/mail/${x.id}" data-nav data-open data-key="m${x.id}" class="${x === m ? "is-on" : ""} ${x.unread ? "is-new" : ""} ${taskBy(x.id).finished ? "is-done" : ""}" ${x === m && new Raw('aria-current="true"')}>
-          <span class="who">${client(x).name}</span><time>${mailTime(x)}</time><span class="subj">${tr(x.subject)}</span>${x.sorting ? html`<span class="chip chip-wait">${t("mail.reading")}</span>` : chip(x.sort)}</a></li>`)}</ul>
+          <span class="who">${client(x).name}</span><time>${mailTime(x)}</time><span class="subj">${tr(x.subject)}</span>${x.sorting ? html`<span class="chip">${t("mail.reading")}</span>` : chip(x.sort)}</a></li>`)}</ul>
           ${!list.length && html`<p class="quiet pad">${t("mail.none")}</p>`}</div>
         <div class="win-foot"><button type="button" class="btn wide" data-do="check-mail" data-key="checkmail">${t("head.check")}<kbd>C</kbd></button></div></section>
-      ${m ? mailDetail(m) : html`<section class="win glass"></section>`}
+      ${m ? mailDetail(m) : html`<section class="win "></section>`}
     </div>`;
   };
 
   function mailDetail(m) {
     const who = client(m);
     const task = taskBy(m.id);
-    return html`<section class="win glass detail" aria-label="${tr(m.subject)}">
+    return html`<section class="win detail" aria-label="${tr(m.subject)}">
       <div class="win-body pad-l" data-scroll="mail-${m.id}">
         <a class="back" href="#/mail">${icon("back")}${t("head.back")}</a>
         <header class="msg-head"><h2>${tr(m.subject)}</h2><p><strong>${who.person}</strong>, ${who.name} <span class="quiet">${who.mail}</span></p><time class="quiet">${m.day === 0 ? m.time : dayFrom(m.day) + ", " + m.time}</time></header>
-        ${m.sorting ? html`<p class="sorted"><span class="chip chip-wait">${t("mail.reading")}</span></p>` : html`<div class="sorted"><span class="quiet">${t("mail.sorted")}</span>
-          ${m.sort === "data" || m.bill ? html`<strong>${t("mail." + KIND[m.sort])}</strong>` : seg("resort", m.sort, [["quick", t("mail.quickLong")], ["long", t("mail.longLong")]], t("mail.sorted"))}
-          <span class="quiet">${t("mail.why")}: ${t("mail." + WHY[m.why])}</span></div>`}
         <div class="msg-body">${tr(m.body).split("\n\n").map((p) => html`<p>${p}</p>`)}<p>${who.person}</p></div>
         ${m.file && fileBox(m)}${m.bill && billBox(m)}
+        ${m.sorting ? html`<p class="sorted">${t("mail.reading")}</p>` : html`<div class="sorted"><span>${t("mail.sorted")}</span>
+          ${m.sort === "data" || m.bill ? html`<strong>${t("mail." + KIND[m.sort])}</strong>` : seg("resort", m.sort, [["quick", t("mail.quickLong")], ["long", t("mail.longLong")]], t("mail.sorted"))}
+          <span>${t("mail.why")}: ${t("mail." + WHY[m.why])}</span></div>`}
       </div>
       <div class="win-foot">${m.file ? html`<a class="btn btn-hot" href="#/tasks/${m.id}">${t("mail.compare")}</a>` : !m.bill && html`<button type="button" class="btn btn-hot" data-do="open-task" data-id="${m.id}">${t("mail.openTask")}</button>`}
         ${m.bill && !billCheck(D.bills[m.bill]).ok && html`<button type="button" class="btn btn-hot" data-do="bill-ask" data-id="${m.id}">${t("bill.ask")}</button>`}
@@ -356,10 +402,13 @@
 
   function fileBox(m) {
     const f = D.files[m.file];
-    const lines = f.rows.map((r) => tplLine(r));
-    return html`<section class="attach" aria-label="${t("mail.file")}"><p class="attach-name">${icon("file")}<strong>${f.name}</strong><span class="quiet">${many(f.rows.length, "rows")}</span><button type="button" class="link" data-do="file-get" data-id="${m.file}">${t("mail.download")}</button></p>
-      ${paperSheet(tplHead(), lines.slice(0, 5), { key: "att" + m.id, label: f.name })}
-      ${lines.length > 5 && html`<p class="quiet small">${t("mail.more", { n: many(lines.length - 5, "rows") })}</p>`}</section>`;
+    // Five lines of the file around the first one in question, with their own numbers
+    const marks = marksOf(taskBy(m.id));
+    const first = f.rows.findIndex((r) => marks[r.row]);
+    const from = Math.max(0, Math.min(first - 2, f.rows.length - 5));
+    const part = f.rows.slice(from, from + 5);
+    return html`<section class="attach" aria-label="${t("mail.file")}"><p class="attach-name">${icon("file")}<strong>${f.name}</strong><span class="quiet">${t("mail.rowsOf", { a: part[0].row, b: part[part.length - 1].row, n: many(f.rows.length, "rows") })}</span><button type="button" class="link" data-do="file-get" data-id="${m.file}">${t("mail.download")}</button></p>
+      ${paperSheet(tplHead(), part.map(tplLine), { key: "att" + m.id, label: f.name, numbers: part.map((r) => r.row), marks: marks })}</section>`;
   }
 
   function billBox(m) {
@@ -372,16 +421,20 @@
         <table><thead><tr><th scope="col">${t("bill.item")}</th><th scope="col">${t("bill.qty")}</th><th scope="col">${t("bill.price")}</th><th scope="col">${t("bill.sum")}</th></tr></thead>
         <tbody>${b.lines.map((l) => html`<tr><td>${tr(l[0])}</td><td>${l[1]}</td><td>${money(l[2])}</td><td>${money(l[1] * l[2])}</td></tr>`)}</tbody>
         <tfoot><tr class="${c.ok ? "" : "is-bad"}"><td colspan="3">${t("bill.net")}</td><td>${money(b.net)}</td></tr><tr><td colspan="3">${t("bill.vat")}</td><td>${money(b.vat)}</td></tr><tr><td colspan="3"><b>${t("bill.gross")}</b></td><td><b>${money(b.gross)}</b></td></tr></tfoot></table></div>
-      <div class="bill-read">${!c.ok && html`<div class="gap"><strong>${t("bill.gap", { d: money(Math.abs(c.sum - b.net)) })}</strong><span>${t("bill.bad", { a: money(c.sum), b: money(b.net) })}. ${t("bill.badHint")}</span></div>`}<h3>${t("bill.read")}</h3><dl>${fields.map((f) => html`<div class="${f[2] ? "is-bad" : ""}"><dt>${f[0]}</dt><dd>${f[1]}</dd></div>`)}</dl>
+      <div class="bill-read">${!c.ok && html`<div class="gap"><strong>${t("bill.gap", { d: money(Math.abs(c.sum - b.net)) })}</strong><span>${t("bill.bad", { a: money(c.sum), b: money(b.net) })}. ${t("bill.badHint")}</span></div>`}<h3>${t("bill.read")}</h3><dl>${fields.map((f) => html`<div class="${f[2] ? "is-bad is-mark" : ""}"><dt>${f[0]}</dt><dd>${f[1]}</dd></div>`)}</dl>
         ${c.ok && html`<p class="note note-ok">${icon("check")}<span>${t("bill.good")}</span></p>`}</div></div></section>`;
   }
 
   V.tasks = function () {
     const task = taskBy(S.param);
     if (task && task.type === "data") return compareView(task);
+    const listOf = (type) => S.tasks.filter((x) => x.type === type && !x.finished);
+    const openCol = S.col === null ? ["data", "quick", "long"].find((k) => listOf(k).length) : S.col;
     const col = (type) => {
-      const list = S.tasks.filter((x) => x.type === type && !x.finished);
-      return html`<section class="win glass col col-${type}"><div class="win-head"><h2>${t("tasks." + type)}</h2><span class="quiet">${upper(t("tasks." + type + "Sub"))}</span></div>
+      const list = listOf(type);
+      const on = openCol === type;
+      return html`<section class="win col col-${type} ${on ? "is-open" : ""}"><div class="win-head"><h2>${t("tasks." + type)}</h2><span class="tag">${list.length}</span><span class="quiet">${upper(t("tasks." + type + "Sub"))}</span>
+          <button type="button" class="col-fold phone" data-do="col" data-val="${type}" data-key="col${type}" aria-expanded="${String(on)}">${t("tasks." + type)}<span class="quiet">${list.length}</span>${icon("fold")}</button></div>
         <div class="win-body cards" data-scroll="col${type}">${list.map(card)}${!list.length && html`<p class="quiet pad">${t("tasks.none")}</p>`}</div></section>`;
     };
     const closed = S.tasks.filter((x) => x.finished);
@@ -400,8 +453,7 @@
     const done = x.steps.filter((s) => s.done).length;
     const next = x.steps.find((s) => !s.done);
     return html`<button type="button" class="card" data-do="open-task" data-id="${x.id}" data-nav data-key="c${x.id}">${top}
-      <span class="dots"><span class="dots-row" aria-hidden="true">${x.steps.map((s) => html`<i class="${s.done ? "on" : ""}"></i>`)}</span><span class="quiet">${t("tasks.steps", { a: done, b: x.steps.length })}</span></span>
-      ${next && html`<span class="next">${t("tasks.next", { s: tr(next.text) })}</span>`}</button>`;
+      ${next && html`<span class="next">${t("tasks.steps", { a: done, b: x.steps.length })}. ${t("tasks.next", { s: tr(next.text) })}</span>`}</button>`;
   }
 
   function compareView(task) {
@@ -414,22 +466,28 @@
     const tpl = templateOf(task);
     const lines = tpl.changes.concat(tpl.fresh);
     const prod = S.imports[0];
+    const questions = questionsOf(task).length;
     const row = (i) => {
       const same = i.kind === "same";
+      const ask = !same && i.decision === "ask";
       const btn = (v, label) => html`<button type="button" data-do="decide" data-id="${task.id}" data-row="${i.key}" data-val="${v}" data-key="${i.key + v}" tabindex="-1" aria-pressed="${String(i.decision === v)}" ${v === "use" && !i.canUse && new Raw("disabled")}>${label}</button>`;
+      // Nothing is crossed out until there is a decision: then the value that loses is.
+      const values = (d) => pair(i.decision === "use" ? html`<s>${show(d.field, d.from)}</s>` : show(d.field, d.from), i.decision === "keep" ? html`<s>${show(d.field, d.to)}</s>` : show(d.field, d.to));
+      const fresh = i.isNew && i.diffs.filter((d) => d.field !== "ean").map((d) => show(d.field, d.to)).join(", ");
       return html`<li class="cmp-row is-${same ? "same" : i.decision}" tabindex="0" data-nav data-row="${i.key}" data-key="r${i.key}" aria-label="${t("cmp.row", { n: i.row })}, ${tr(i.name)}">
-        <span class="cmp-no">${i.row}</span>
-        <span class="cmp-name"><strong>${tr(i.name)}</strong><span class="quiet">${i.id || t("cmp.noId")}</span></span>
-        <span class="cmp-diff">${i.isNew ? html`<span class="d"><em>${i.diffs.filter((d) => d.field !== "ean").map((d) => show(d.field, d.to)).join(", ")}</em></span>` : i.diffs.map(diffHtml)}${reasonOf(i) && html`<span class="why">${reasonOf(i)}</span>`}</span>
-        ${same ? html`<span></span>` : html`<span class="seg seg-s" role="group" aria-label="${t("cmp.decision")}">${btn("use", t("cmp.use"))}${btn("keep", t("cmp.keep"))}${btn("ask", t("cmp.askBtn"))}</span>`}</li>`;
+        <span class="no ${ask ? "is-mark" : ""}">${i.row}</span>
+        <span class="cmp-name"><strong>${tr(i.name)}</strong><span class="quiet">${[i.id || t("cmp.noId")].concat(i.isNew ? [] : i.diffs.map((d) => t("cmp." + d.field).toLowerCase().replace("vat", "VAT").replace("ндс", "НДС"))).join(", ")}</span></span>
+        <span class="cmp-diff">${i.isNew ? pair("–", i.decision === "keep" ? html`<s>${fresh}</s>` : fresh) : i.diffs.map(values)}${reasonOf(i) && html`<span class="why">${reasonOf(i)}</span>`}</span>
+        ${!same && html`<span class="seg seg-s" role="group" aria-label="${t("cmp.decision")}">${btn("use", t("cmp.use"))}${btn("keep", t("cmp.keep"))}${btn("ask", t("cmp.askBtn"))}</span>`}</li>`;
     };
     return html`<div class="split cmp">
-      <section class="win glass"><div class="win-head tall"><a class="back show" href="#/tasks" aria-label="${t("head.back")}">${icon("back")}</a><div class="file-title"><h2>${f.name}</h2><p class="quiet">${client(task).name}. ${t("cmp.with", { name: importName(prod), time: dbKey() ? t("cmp.prev") : importTime(prod) })}</p></div></div>
-        <div class="jumps">${[["template", "cmp.toTemplate", lines.length], ["letter", "cmp.toLetter", c.ask]].map((j) => html`<button type="button" class="btn" data-do="cmp-jump" data-val="${j[0]}">${t(j[1], { n: j[2] })}</button>`)}</div>
-        <div class="win-tools">${seg("cmp-filter", S.cmpFilter, [["all", t("cmp.all"), all.length], ["ask", t("cmp.ask"), groups.ask.length], ["change", t("cmp.change"), groups.change.length], ["same", t("cmp.same"), groups.same.length]], t("cmp.kinds"))}<span class="hints quiet"><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ${t("cmp.hints")}</span></div>
-        <div class="win-body" data-scroll="cmp${task.id}"><ul class="cmp-list">${list.map(row)}</ul>${!list.length && html`<p class="quiet pad">${t("cmp.nothing")}</p>`}</div></section>
-      <section class="win glass result"><div class="win-head">${seg("cmp-tab", task.tab, [["template", t("cmp.template"), lines.length], ["letter", t("cmp.letter"), c.ask]], t("cmp.kinds"))}</div>
-        ${task.tab === "template" ? html`<div class="win-body pad grow">${lines.length ? html`${paperSheet(tplHead(), lines.map(tplLine), { key: "tpl" + task.id, label: t("cmp.template") })}<p class="quiet small">${t("cmp.templateHint")}</p>` : html`<p class="quiet">${t("cmp.templateNone")}</p>`}</div>
+      <section class="win cmp-win"><div class="win-head tall"><a class="back show" href="#/tasks" aria-label="${t("head.back")}">${icon("back")}</a><div class="file-title"><h2>${f.name}</h2><p class="quiet">${client(task).name}. ${t("cmp.with", { name: importName(prod), time: dbKey() ? t("cmp.prev") : importTime(prod) })}</p></div></div>
+        <div class="jumps phone">${[["template", "cmp.toTemplate", lines.length], ["letter", "cmp.toLetter", questions]].map((j) => html`<button type="button" class="btn" data-do="cmp-jump" data-val="${j[0]}">${t(j[1], { n: j[2] })}</button>`)}</div>
+        <div class="win-tools">${seg("cmp-filter", S.cmpFilter, [["all", t("cmp.all"), all.length], ["ask", t("cmp.ask"), groups.ask.length], ["change", t("cmp.change"), groups.change.length], ["same", t("cmp.same"), groups.same.length]], t("cmp.kinds"))}<span class="hints quiet" title="${t("cmp.hints")}"><kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span></div>
+        <div class="win-body" data-scroll="cmp${task.id}"><ul class="cmp-list">${list.map(row)}</ul>${!list.length && html`<div class="none"><p>${t("cmp.nothing")}</p><button type="button" class="btn" data-do="cmp-filter" data-val="all">${t("cmp.showAll")}</button></div>`}</div></section>
+      <section class="win result"><div class="win-head">${seg("cmp-tab", task.tab, [["template", t("cmp.template"), lines.length], ["letter", t("cmp.letter"), questions]], t("cmp.kinds"))}<button type="button" class="link phone push" data-do="cmp-back">${t("cmp.toRows")}</button></div>
+        ${task.tab === "template" ? html`<div class="win-body pad grow" data-scroll="res${task.id}">${lines.length ? html`${paperSheet(tplHead(), lines.map(tplLine), { key: "tpl" + task.id, label: t("cmp.template"), tight: true, flash: S.flash })}<p class="quiet small">${t("cmp.templateHint")}</p>` : html`<p class="quiet">${t("cmp.templateNone")}</p>`}
+          ${c.ask > 0 && html`<p class="held is-mark small">${t("cmp.held", { rows: many(c.ask, "rows") })}</p>`}</div>
           <div class="win-foot"><button type="button" class="btn btn-hot" data-do="cmp-get" data-id="${task.id}" data-key="cmpget" ${!lines.length && new Raw("disabled")}>${icon("down")}${t("cmp.get")}</button><button type="button" class="btn push" data-do="finish" data-id="${task.id}" data-key="finish">${task.finished ? t("mail.undone") : t("cmp.finish")}<kbd>E</kbd></button></div>`
         : html`<div class="win-body pad grow"><textarea class="paper letter" id="letter" data-letter="${task.id}" data-key="letter" aria-label="${t("cmp.letter")}" spellcheck="false">${letterOf(task)}</textarea></div>
           <div class="win-foot"><button type="button" class="btn btn-hot" data-do="send" data-id="${task.id}" data-key="send">${t("cmp.send")}</button><button type="button" class="btn" data-do="copy" data-key="copy">${t("cmp.copy")}</button></div>`}</section>
@@ -445,16 +503,17 @@
     const noOf = (i) => (table.numbers ? table.numbers[i] : i + 2);
     const per = Math.ceil(r.total / 3000);
     return html`<div class="split imp">
-      <section class="win glass list-win"><div class="win-body pad" data-scroll="files">
-        <button type="button" class="drop" data-do="pick" data-key="pick">${icon("imports")}<strong>${S.reading ? t("imp.reading") : t("imp.drop")}</strong><span>${t("imp.dropOr")}</span></button>
+      <section class="win list-win"><div class="win-body pad" data-scroll="files">
+        ${S.fileError && html`<p class="file-err" role="alert">${t(S.fileError)}</p>`}<button type="button" class="drop" data-do="pick" data-key="pick" aria-busy="${String(S.reading)}" ${S.reading && new Raw("disabled")}>${icon("imports")}${S.reading ? html`<strong>${t("imp.reading")}</strong>` : html`<strong class="desk">${t("imp.drop")}</strong><strong class="phone">${t("imp.pick")}</strong><span class="desk">${t("imp.dropOr")}</span>`}</button>
         <p class="quiet small">${t("imp.dropNote")}</p><button type="button" class="link" data-do="sample">${t("imp.sample")}</button>
         <h2 class="sub">${t("imp.list")}</h2><ul class="lines bare">${files.map((i) => {
           const rep = reportOf(i.id);
           return html`<li><a class="line slim ${i === imp ? "is-on" : ""}" href="#/imports/${i.id}" data-nav data-open data-key="i${i.id}" ${i === imp && new Raw('aria-current="true"')}><span class="line-main"><strong>${importName(i)}</strong><span class="quiet">${importTime(i)}, ${many(rep.total, "rows")}</span></span><b class="tag ${rep.found.length ? "hot" : ""}">${rep.found.length ? num(rep.found.length) : icon("check")}</b></a></li>`;
         })}</ul></div></section>
-      <section class="win glass detail"><div class="win-body pad-l" data-scroll="rep${imp.id}">
-        <header class="rep-head"><h2>${importName(imp)}</h2><p class="rep-line">${r.found.length ? t("imp.bad", { problems: many(r.found.length, "problems"), rows: many(r.bad.size, "rows") }) : t("imp.clean")}</p><p class="quiet">${t("imp.of", { rows: many(r.total, "rows"), columns: many(r.columns, "columns") })}</p></header>
-        <figure class="map"><canvas id="map" data-id="${imp.id}" role="img" aria-label="${t("imp.mapLabel", { a: num(r.bad.size), b: num(r.total) })}"></canvas><figcaption class="quiet small">${per > 1 ? t("imp.mapMany", { n: per }) : t("imp.map")}</figcaption></figure>
+      <section class="win detail"><div class="win-body pad-l" data-scroll="rep${imp.id}">
+        <header class="rep-head"><h2>${importName(imp)}</h2><p class="rep-line">${r.found.length ? t("imp.bad", { a: num(r.bad.size), n: num(r.total) }) : t("imp.clean")}</p><p class="quiet">${r.found.length > r.bad.size ? t("imp.all", { problems: many(r.found.length, "problems") }) : t("imp.of", { rows: many(r.total, "rows"), columns: many(r.columns, "columns") })}</p></header>
+        <p class="jumps phone"><button type="button" class="btn" data-do="to-files">${t("imp.toFiles", { n: files.length })}</button></p>
+        <details class="map" data-fold="map" ${(S.open.map === undefined ? innerWidth > 980 : S.open.map) && new Raw("open")}><summary>${t("imp.mapShow")}</summary><figure><canvas id="map" data-id="${imp.id}" role="img" aria-label="${t("imp.mapLabel", { a: num(r.bad.size), b: num(r.total) })}"></canvas><figcaption class="quiet small">${per > 1 ? t("imp.mapMany", { n: per }) : t("imp.map")}</figcaption></figure></details>
         ${r.groups.map((g) => {
           const on = g.type === open;
           const text = window.i18n.t("err." + g.type);
@@ -475,7 +534,7 @@
     if (!rec) return { state: "bad", note: id ? t("tpl.unknown") : "" };
     const out = { rec: rec, state: "ok", note: "" };
     const bad = (key) => Object.assign(out, { state: "bad", note: t("tpl." + key) });
-    if (rows.filter((r) => String(r.id).trim() === id).length > 1) return bad("twice");
+    if (rows.filter((r) => String(r.id).trim() === id).length > 1) return Object.assign(bad("twice"), { twice: true });
     if (kind === "archive") return Object.assign(out, { value: t("tpl.yes") });
     if (!raw) return Object.assign(bad("fill"), { state: "wait" });
     out.value = raw;
@@ -496,11 +555,12 @@
     const all = S.tpl[kind].map((r) => tplCheck(kind, r, S.tpl[kind]));
     return { a: all.filter((c) => c.state === "ok").length, b: all.filter((c) => c.state === "bad" || c.state === "wait").length };
   };
+  const badCell = (c) => (c.state !== "bad" ? "" : !c.rec || c.twice ? "id" : "val");
   const tplRow = (kind, r, i) => {
     const c = tplCheck(kind, r, S.tpl[kind]);
     return html`<tr data-tr="${i}" class="is-${c.state}"><td class="no" aria-hidden="true">${i + 2}</td>
-      <td><input data-tpl="id" data-i="${i}" data-key="ti${i}" inputmode="numeric" autocomplete="off" value="${r.id}" aria-label="${t("tpl.id")}, ${t("cmp.row", { n: i + 2 })}" /></td><td class="p-name">${c.rec ? tr(c.rec.name) : ""}</td>
-      ${kind !== "archive" && html`<td class="p-now">${tplNow(kind, c)}</td><td><input data-tpl="val" data-i="${i}" data-key="tv${i}" inputmode="${kind === "price" || kind === "vat" ? "decimal" : "text"}" autocomplete="off" value="${tplVal(kind, r, c)}" aria-label="${t("tpl.new")}, ${t("cmp.row", { n: i + 2 })}" /></td>`}<td class="p-note">${c.note}</td></tr>`;
+      <td><input data-tpl="id" data-i="${i}" data-key="ti${i}" inputmode="numeric" autocomplete="off" value="${r.id}" aria-label="${t("tpl.id")}, ${t("cmp.row", { n: i + 2 })}" aria-describedby="tn${i}" aria-invalid="${String(badCell(c) === "id")}" /></td><td class="p-name">${c.rec ? tr(c.rec.name) : ""}</td>
+      ${kind !== "archive" && html`<td class="p-now">${tplNow(kind, c)}</td><td><input data-tpl="val" data-i="${i}" data-key="tv${i}" inputmode="${kind === "price" || kind === "vat" ? "decimal" : "text"}" autocomplete="off" value="${tplVal(kind, r, c)}" aria-label="${t("tpl.new")}, ${t("cmp.row", { n: i + 2 })}" aria-describedby="tn${i}" aria-invalid="${String(badCell(c) === "val")}" /></td>`}<td class="p-note" id="tn${i}">${c.note}</td></tr>`;
   };
   function tplPad(kind) {
     const rows = S.tpl[kind];
@@ -512,14 +572,15 @@
     const kind = TPL.includes(S.param) ? S.param : "price";
     const rows = tplPad(kind);
     const ready = S.tasks.filter((x) => x.type === "data" && !x.finished);
-    const cols = [t("tpl.id"), t("tpl.product")].concat(kind === "archive" ? [""] : [t("tpl.now"), t("tpl.new"), ""]);
+    const cols = [t("tpl.id"), t("tpl.product")].concat(kind === "archive" ? [] : [t("tpl.now"), t("tpl.new")], t("tpl.check"));
     return html`<div class="split tpl">
-      <section class="win glass list-win"><div class="win-body pad" data-scroll="tpls"><h2 class="sub first">${t("tpl.list")}</h2>
+      <section class="win list-win"><div class="win-body pad" data-scroll="tpls"><h2 class="sub first">${t("tpl.list")}</h2>
         <ul class="lines bare">${TPL.map((k) => html`<li><a class="line slim ${k === kind ? "is-on" : ""}" href="#/templates/${k}" data-nav data-open data-key="k${k}" ${k === kind && new Raw('aria-current="true"')}><strong>${t("tpl." + k)}</strong></a></li>`)}</ul>
         <h2 class="sub">${t("tpl.ready")}</h2><p class="quiet small">${upper(t("tpl.readySub"))}</p>
         <ul class="lines bare">${ready.map((x) => html`<li><a class="line slim" href="#/tasks/${x.id}" data-tab="template"><span class="line-main"><strong>${client(x).name}</strong><span class="quiet">${D.files[x.file].name}</span></span><b class="tag">${templateOf(x).changes.length + templateOf(x).fresh.length}</b></a></li>`)}</ul></div></section>
-      <section class="win glass detail"><div class="win-body pad-l" data-scroll="tpl${kind}"><header class="rep-head"><h2>${t("tpl." + kind)}</h2><p class="quiet">${t("tpl.hint")}</p></header>
-        <div class="paper sheet-paper edit ${kind === "price" || kind === "vat" ? "nums" : ""}"><table><thead><tr class="abc" aria-hidden="true"><td></td>${cols.map((c, i) => html`<td>${c && X.colName(i)}</td>`)}</tr><tr><td class="no" aria-hidden="true">1</td>${cols.map((c) => (c ? html`<th scope="col">${c}</th>` : html`<td></td>`))}</tr></thead><tbody id="tpl-rows" data-kind="${kind}">${rows.map((r, i) => tplRow(kind, r, i))}</tbody></table></div></div>
+      <section class="win detail"><div class="win-body pad-l" data-scroll="tpl${kind}"><header class="rep-head"><h2>${t("tpl." + kind)}</h2><p class="quiet">${t("tpl.hint")}</p></header>
+        <p class="jumps phone"><button type="button" class="btn" data-do="to-files">${t("tpl.others")}</button></p>
+        <div class="paper sheet-paper edit ${kind === "price" || kind === "vat" ? "nums" : ""}"><table><thead><tr><td class="no"></td>${cols.map((c) => html`<th scope="col">${c}</th>`)}</tr></thead><tbody id="tpl-rows" data-kind="${kind}">${rows.map((r, i) => tplRow(kind, r, i))}</tbody></table></div></div>
         <div class="win-foot"><button type="button" class="btn btn-hot" data-do="tpl-get" data-id="${kind}" data-key="tplget">${icon("down")}${t("cmp.get")}</button><span class="quiet" id="tpl-count" aria-live="polite">${t("tpl.count", tplCount(kind))}</span><button type="button" class="btn push" data-do="tpl-clear" data-id="${kind}">${t("tpl.clear")}</button></div></section></div>`;
   };
 
@@ -545,16 +606,21 @@
     const verdict = verdictOf(imp);
     const short = v.checks.find((c) => c.key === "total" && c.status === "fail");
     const manual = S.hold[imp.id] === "hold" && v.verdict !== "hold";
-    const order = { fail: 0, warn: 1, ok: 2 };
+    const released = S.hold[imp.id] === "release" && v.verdict === "hold";
+    const effect = imp.id !== "products" ? "sec.other" : verdict === "hold" ? "sec.usePrev" : "sec.useThis";
+    const by = (s) => v.checks.filter((c) => c.status === s);
+    const list = (s) => html`<ul class="checks">${by(s).map((c) => html`<li class="is-${c.status}"><span class="state">${icon(c.status === "ok" ? "check" : c.status === "warn" ? "ask" : "stop")}${t(c.status === "ok" ? "sec.sOk" : c.status === "warn" ? "sec.sWarn" : "sec.sFail")}</span><strong>${t("sec." + c.key)}</strong><span class="val">${checkText(c)}</span></li>`)}</ul>`;
     return html`<div class="split sec">
-      <section class="win glass list-win"><div class="win-body pad" data-scroll="secs"><h2 class="sub first">${t("sec.list")}</h2><ul class="lines bare">${S.imports.map((i) => html`<li><a class="line slim ${i === imp ? "is-on" : ""}" href="#/security/${i.id}" data-nav data-open data-key="s${i.id}" ${i === imp && new Raw('aria-current="true"')}><span class="line-main"><strong>${importName(i)}</strong><span class="quiet">${importTime(i)}</span></span>${state(verdictOf(i))}</a></li>`)}</ul></div></section>
-      <section class="win glass detail"><div class="win-body pad-l" data-scroll="sec${imp.id}"><header class="verdict verdict-${verdict}"><span class="seal">${icon(verdict === "hold" ? "stop" : "check")}</span><div><h2>${verdict === "hold" ? t("sec.holdName." + imp.id) : t("sec." + verdict)}</h2>${short && html`<p class="short">${t("sec.short", { d: money(short.data.diff) })}</p>`}<p>${t(manual ? "sec.heldBy" : "sec." + verdict + "Text")}</p></div></header>
-        <h3 class="sub">${t("sec.checks")}</h3><ul class="checks">${v.checks.slice().sort((a, b) => order[a.status] - order[b.status]).map((c) => html`<li class="is-${c.status}"><span class="mk">${icon(c.status === "ok" ? "check" : c.status === "warn" ? "ask" : "stop")}</span><strong>${t("sec." + c.key)}</strong><span class="val">${checkText(c)}</span><span class="st">${t(c.status === "ok" ? "sec.sOk" : c.status === "warn" ? "sec.sWarn" : "sec.sFail")}</span></li>`)}</ul></div>
-        <div class="win-foot">${v.verdict === "hold" && html`<button type="button" class="btn btn-hot" data-do="again" data-key="again" ${S.loading && new Raw("disabled")}>${S.loading ? t("sec.loading") : t("sec.again")}</button>`}<button type="button" class="btn" data-do="hold" data-id="${imp.id}" data-key="hold">${verdict === "hold" ? t("sec.release") : t("sec.put")}</button><a class="btn push" href="#/imports/${imp.id}">${t("sec.report")}</a></div></section></div>`;
+      <section class="win list-win"><div class="win-body pad" data-scroll="secs"><h2 class="sub first">${t("sec.list")}</h2><ul class="lines bare">${S.imports.map((i) => html`<li><a class="line slim ${i === imp ? "is-on" : ""}" href="#/security/${i.id}" data-nav data-open data-key="s${i.id}" ${i === imp && new Raw('aria-current="true"')}><span class="line-main"><strong>${importName(i)}</strong><span class="quiet">${importTime(i)}</span></span>${state(verdictOf(i))}</a></li>`)}</ul></div></section>
+      <section class="win detail"><div class="win-body pad-l" data-scroll="sec${imp.id}"><header class="verdict"><p class="quiet">${importName(imp)}, ${importTime(imp)}</p><h2>${verdict === "hold" ? t("sec.holdName." + imp.id) : t("sec." + verdict)}</h2>
+          ${released && html`<p><span class="state state-notes">${icon("ask")}${t("sec.released")}</span></p>`}${short && html`<p class="short">${t("sec.short", { d: money(short.data.diff) })}</p>`}<p>${manual && t("sec.heldBy") + " "}${t(effect)}</p></header>
+        ${by("fail").length > 0 && html`<h3 class="sub">${t("sec.reasons")}</h3>${list("fail")}`}${by("warn").length > 0 && html`<h3 class="sub">${t("sec.remarks")}</h3>${list("warn")}`}
+        ${fold("ok" + imp.id, t("sec.passed", { n: by("ok").length }), list("ok"))}</div>
+        <div class="win-foot">${v.verdict === "hold" && html`<button type="button" class="btn btn-hot" data-do="again" data-key="again" aria-busy="${String(S.loading)}" ${S.loading && new Raw("disabled")}>${S.loading ? t("sec.loading") : t("sec.again")}</button>`}<button type="button" class="btn" data-do="hold" data-id="${imp.id}" data-key="hold">${verdict === "hold" ? t("sec.release") : t("sec.put")}</button><a class="btn push" href="#/imports/${imp.id}">${t("sec.report")}</a></div></section></div>`;
   };
 
   // ---- Render --------------------------------------------------------------------
-  function render(entering) {
+  function render() {
     const active = document.activeElement;
     const key = active && active.getAttribute && active.getAttribute("data-key");
     const inSheet = active && active.closest && active.closest("#sheet");
@@ -564,13 +630,15 @@
     $("#app").dataset.view = S.view;
     drawTitle();
     const unread = S.mails.filter((m) => m.unread).length;
-    $("#rail").innerHTML = put(VIEWS.map((v, i) => html`<a href="#/${v}" ${v === S.view && new Raw('aria-current="page"')} title="${t("head." + v)} (${i + 1})">${icon(v)}<span>${t("nav." + v)}</span>${v === "mail" && unread > 0 && html`<b class="count">${unread}</b>`}${v === "security" && S.imports.some((x) => verdictOf(x) === "hold") && html`<b class="count dot-only" aria-hidden="true"></b>`}</a>`));
-    $("#rail").style.setProperty("--at", VIEWS.indexOf(S.view));
+    const stopped = S.imports.some((x) => verdictOf(x) === "hold");
+    $("#rail").innerHTML = put(VIEWS.map((v, i) => html`<a href="#/${v}" ${i > 3 && new Raw("data-late")} ${v === S.view && new Raw('aria-current="page"')} title="${t("head." + v)} (${i + 1})">${icon(v)}<span>${t("nav." + v)}</span>${v === "mail" && unread > 0 && html`<b class="count">${unread}</b>`}${v === "security" && stopped && html`<b class="count dot-only" aria-hidden="true"></b>`}</a>`))
+      + put(html`<button type="button" class="phone" data-do="more" data-key="more" ${VIEWS.indexOf(S.view) > 3 && new Raw('aria-current="true"')}>${icon("more")}<span>${t("nav.more")}</span>${stopped && html`<b class="count dot-only" aria-hidden="true"></b>`}</button>`);
+    $("#lang-pick").value = lang();
     $("#todo-count").textContent = S.todos.filter((x) => !x.done).length || "";
 
     const view = $("#view");
     view.innerHTML = put(V[S.view]());
-    view.classList.toggle("enter", !!entering);
+    S.flash = null;
     scrolls.forEach((s) => {
       const e = $('#view [data-scroll="' + s[0] + '"]');
       if (e) { e.scrollTop = s[1]; e.scrollLeft = s[2]; }
@@ -604,11 +672,13 @@
     if (task && task.type !== "data") {
       history.replaceState(null, "", "#/tasks");
       S.param = "";
-      openSheet({ type: "task", id: task.id });
     }
     if (S.lastTask !== S.param) S.cmpFilter = "all";
     S.lastTask = S.param;
-    render(true);
+    render();
+    if (S.sheet) closeSheet();
+    if (parts[0] === "todo") openSheet({ type: "todo" });
+    if (task && task.type !== "data") openSheet({ type: "task", id: task.id });
     if (!first && innerWidth <= 980) scrollTo(0, 0);
   }
   const go = (view, param) => { location.hash = "#/" + view + (param ? "/" + param : ""); };
@@ -621,6 +691,10 @@
     const per = Math.ceil(r.total / 3000);
     const n = Math.ceil(r.total / per);
     const w = cv.parentNode.clientWidth;
+    if (!w) return; // folded on a phone
+    const css = getComputedStyle(document.documentElement);
+    const ask = css.getPropertyValue("--ask");
+    const line = css.getPropertyValue("--line");
     const step = Math.max(8, Math.min(20, Math.floor(Math.sqrt((w * 170) / n))));
     const cols = Math.floor((w + 2) / step);
     const lines = Math.ceil(n / cols);
@@ -633,9 +707,9 @@
     for (let i = 0; i < n; i++) {
       let bad = false;
       for (let k = i * per; k < (i + 1) * per; k++) if (r.bad.has(k)) bad = true;
-      g.fillStyle = bad ? "#ff7a45" : "rgba(255,238,224,.17)";
+      g.fillStyle = bad ? ask : line;
       g.beginPath();
-      g.roundRect((i % cols) * step, Math.floor(i / cols) * step, step - 2, step - 2, 2);
+      g.roundRect((i % cols) * step, Math.floor(i / cols) * step, step - 2, step - 2, 1);
       g.fill();
     }
     cv.map = { step: step, cols: cols, per: per, n: n, r: r };
@@ -653,7 +727,9 @@
 
   // ---- Windows on top --------------------------------------------------------------
   const sheet = $("#sheet");
+  let opener = "";
   function openSheet(data) {
+    if (!sheet.open) opener = document.activeElement.getAttribute("data-key");
     S.sheet = data;
     drawSheet();
     if (!sheet.open) sheet.showModal();
@@ -665,14 +741,21 @@
     if (sheet.open) sheet.close();
   }
   // "close" arrives a moment later: by then another window may already be open.
-  sheet.addEventListener("close", () => { if (!sheet.open) S.sheet = null; });
+  sheet.addEventListener("close", () => {
+    if (sheet.open) return;
+    S.sheet = null;
+    if (location.hash === "#/todo") history.replaceState(null, "", "#/today");
+    const back = opener && document.activeElement === document.body && $('[data-key="' + CSS.escape(opener) + '"]');
+    if (back) back.focus({ preventScroll: true });
+  });
   sheet.addEventListener("click", (e) => { if (e.target === sheet) closeSheet(); });
 
   const closeBtn = () => html`<button type="button" class="round x" data-do="close" aria-label="${t("head.close")}">${icon("stop")}</button>`;
   function drawSheet() {
     const s = S.sheet;
-    sheet.className = "glass sheet-" + s.type;
-    if (s.type === "todo") sheet.innerHTML = put(html`<div class="win-head"><h2>${t("head.todo")}</h2>${closeBtn()}</div><div class="win-body pad">${todoHtml("s")}</div>`);
+    sheet.className = "win sheet-" + s.type;
+    if (s.type === "todo") sheet.innerHTML = put(html`<div class="win-head"><h2>${t("head.todo")} <span class="quiet">${S.todos.filter((x) => !x.done).length}</span></h2>${closeBtn()}</div><div class="win-body pad" data-scroll="todo">${todoHtml()}</div>`);
+    if (s.type === "more") sheet.innerHTML = put(html`<div class="win-head"><h2>${t("nav.more")}</h2>${closeBtn()}</div><ul class="lines">${["templates", "security"].map((v) => html`<li><a class="line slim" href="#/${v}">${icon(v)}<strong>${t("head." + v)}</strong></a></li>`)}<li><button type="button" class="line slim wide" data-do="keys">${t("keys.title")}</button></li></ul>`);
     if (s.type === "keys") {
       const rows = [[["1", "6"], "go"], [["Ctrl K"], "search"], [["J", "K"], "move"], [["Enter"], "open"], [["A"], "use"], [["S"], "keep"], [["D"], "ask"], [["E"], "done"], [["C"], "check"], [["T"], "todo"], [["?"], "help"], [["Esc"], "close"]];
       sheet.innerHTML = put(html`<div class="win-head"><h2>${t("keys.title")}</h2>${closeBtn()}</div><dl class="keys">${rows.map((r) => html`<div><dt>${t("keys." + r[1])}</dt><dd>${r[0].map((k, i) => html`${i > 0 && (r[1] === "go" ? "–" : " ")}<kbd>${k}</kbd>`)}</dd></div>`)}</dl>`);
@@ -804,6 +887,7 @@
 
   async function takeFile(file) {
     S.reading = true;
+    S.fileError = "";
     if (S.view === "imports") render();
     try {
       const table = await X.read(file);
@@ -815,8 +899,10 @@
       go("imports", id);
     } catch (e) {
       S.reading = false;
+      S.fileError = { big: "imp.eBig", empty: "imp.eEmpty" }[e.code] || "imp.eFormat";
       if (S.view === "imports") render();
-      toast(t({ big: "imp.eBig", empty: "imp.eEmpty" }[e.code] || "imp.eFormat"));
+      else go("imports");
+      if (innerWidth <= 980) $(".list-win") && $(".list-win").scrollIntoView({ block: "start" });
     }
   }
 
@@ -840,11 +926,15 @@
     todo: () => openSheet({ type: "todo" }),
     close: closeSheet,
     "check-mail": checkMail,
-    "todo-fold": () => { S.todoOpen = !S.todoOpen; render(); },
+    more: () => openSheet({ type: "more" }),
+    col: (el) => { S.col = el.getAttribute("aria-expanded") === "true" ? "" : el.dataset.val; render(); },
+    "to-files": () => $(".list-win").scrollIntoView({ block: "start" }),
+    "cmp-back": () => scrollTo(0, S.cmpY || 0),
     "cmp-jump": (el) => {
+      S.cmpY = scrollY;
       taskBy(S.param).tab = el.dataset.val;
       render();
-      $(".result").scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      $(".result").scrollIntoView({ block: "start" });
     },
     "mail-filter": (el) => { S.mailFilter = el.dataset.val; render(); },
     "cmp-filter": (el) => { S.cmpFilter = el.dataset.val; render(); },
@@ -955,6 +1045,7 @@
   document.addEventListener("click", (e) => {
     const item = e.target.closest("[data-find]");
     if (item) return runFound(Number(item.dataset.find));
+    if (e.target.closest("#sheet a[href]")) closeSheet();
     const tab = e.target.closest("a[data-tab]");
     if (tab) taskBy(tab.hash.split("/")[2]).tab = tab.dataset.tab;
     const el = e.target.closest("[data-do]");
@@ -964,13 +1055,14 @@
       if (hit && hit.types.length) {
         S.openGroup = hit.types[0];
         render();
-        $(".grp.is-on").scrollIntoView({ block: "nearest", behavior: "smooth" });
+        $(".grp.is-on").scrollIntoView({ block: "nearest" });
       }
     }
   });
 
   document.addEventListener("change", (e) => {
     const el = e.target;
+    if (el.id === "lang-pick") $('[data-set-lang="' + el.value + '"]').click();
     if (el.id === "file" && el.files[0]) {
       takeFile(el.files[0]);
       el.value = "";
@@ -990,6 +1082,12 @@
       render();
     }
   });
+
+  document.addEventListener("toggle", (e) => {
+    if (!e.target.dataset || !e.target.dataset.fold) return;
+    S.open[e.target.dataset.fold] = e.target.open;
+    if (e.target.open && e.target.dataset.fold === "map") drawMap();
+  }, true);
 
   document.addEventListener("submit", (e) => {
     if (e.target.dataset.form !== "todo") return;
@@ -1016,6 +1114,7 @@
       $(".p-name", line).textContent = c.rec ? tr(c.rec.name) : "";
       if ($(".p-now", line)) $(".p-now", line).textContent = tplNow(kind, c);
       $(".p-note", line).textContent = c.note;
+      $$("[data-tpl]", line).forEach((e) => e.setAttribute("aria-invalid", String(badCell(c) === e.dataset.tpl)));
     });
     $("#tpl-count").textContent = t("tpl.count", tplCount(kind));
   }

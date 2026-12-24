@@ -426,7 +426,7 @@
       const clear = !asks.length; // every question is settled, only the download is left
       const steps = [["#/mail/" + x.id, t("today.r1"), clear || (demo ? S.route.mail : !mailBy(x.id).unread)], ["#/tasks/" + x.id, t("today.r2", { rows: many(D.files[x.file].rows.length, "rows") }), clear || (demo && S.route.ask)], ["#/tasks/" + x.id, t("today.r3"), false]];
       const d = item && item.diffs[0];
-      return { href: "#/tasks/" + x.id, who: client(x).name, what: D.files[x.file].name, steps: steps, item: item && { no: item.row, name: tr(item.name), pair: pair(show(d.field, d.from), show(d.field, d.to)), why: reasonOf(item), fate: t("today.fate") } };
+      return { href: "#/tasks/" + x.id, who: client(x).name, what: D.files[x.file].name, steps: steps, item: item && { no: item.row, name: tr(item.name), pair: pair(show(d.field, d.from), show(d.field, d.to)), long: d.field === "ean" || d.field === "name", why: reasonOf(item), fate: t("today.fate") } };
     }
     const b = open.find((k) => k.bill && !billCheck(D.bills[k.bill]).ok);
     if (b) {
@@ -439,7 +439,7 @@
     const at = l.steps.findIndex((s) => !s[2]);
     const tab = (i) => (i === 2 ? new Raw('data-tab="template"') : "");
     return html`<section class="win lead"><p class="lead-who"><strong>${l.who}</strong><span class="quiet">${l.what}</span></p>
-      ${l.item && html`<div class="excerpt"><span class="no is-mark">${l.item.no}</span><h2>${l.item.name}</h2>${l.item.pair}</div><div class="lead-why"><p>${l.item.why}</p>${l.item.fate && html`<p>${l.item.fate}</p>`}</div>`}
+      ${l.item && html`<div class="excerpt ${l.item.long ? "is-long" : ""}"><span class="no is-mark">${l.item.no}</span><h2>${l.item.name}</h2>${l.item.pair}</div><div class="lead-why"><p>${l.item.why}</p>${l.item.fate && html`<p>${l.item.fate}</p>`}</div>`}
       <div class="lead-steps"><a class="btn btn-hot" href="${l.steps[at][0]}" data-nav data-key="lead" ${tab(at)}>${l.steps[at][1]}</a>
         <ol>${l.steps.map((s, i) => i !== at && html`<li class="${s[2] ? "is-done" : ""}"><a href="${s[0]}" ${tab(i)}>${icon(s[2] ? "check" : "arrow")}${s[1]}</a></li>`)}</ol></div></section>`;
   }

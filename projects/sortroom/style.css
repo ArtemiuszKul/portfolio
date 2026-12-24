@@ -170,6 +170,8 @@ s { text-decoration-thickness: 1px; color: var(--dim); }
 .lead-steps li svg { width: 16px; height: 16px; }
 .lead-steps .is-done svg { color: var(--ok); }
 
+.away .line:hover { background: none; }
+.said { margin-top: 4px; }
 .todo li { display: flex; align-items: center; gap: 6px; }
 .todo label { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 44px; cursor: pointer; }
 .todo input { position: absolute; opacity: 0; width: 20px; height: 20px; }
@@ -254,6 +256,16 @@ s { text-decoration-thickness: 1px; color: var(--dim); }
 .nums :is(.p-now, input[data-tpl="val"]) { text-align: right; }
 .nums tr > :is(th:nth-child(4), th:nth-child(5)) { text-align: right; }
 .letter { display: block; width: 100%; min-height: 380px; padding: 20px; border: 1px solid var(--edge); border-radius: 0; resize: vertical; font-size: 15px; line-height: 24px; }
+.letter-doc { padding: 12px 8px; border-color: var(--edge); }
+.letter-doc textarea { display: block; width: 100%; padding: 6px 12px; border: 0; border-radius: 6px; background: none; resize: none; overflow: hidden; font-size: 15px; line-height: 24px; }
+.letter-doc textarea:hover { background: var(--page); }
+.letter-doc ol { margin: 6px 0; }
+.letter-doc li { display: grid; grid-template-columns: 24px minmax(0, 1fr); }
+.letter-doc li .no { padding-top: 6px; line-height: 24px; }
+.letter-doc li > * { min-width: 0; }
+.fresh { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 12px 8px; padding: 10px 12px; border-radius: 6px; background: var(--ask-bg); color: var(--ask); font-size: 13px; line-height: 18px; }
+.fresh p { flex-basis: 100%; }
+.left-out li { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 18px; color: var(--dim); }
 .grow { display: grid; gap: 12px; align-content: start; }
 
 .bill { display: grid; grid-template-columns: minmax(0, 440fr) minmax(0, 320fr); gap: 16px; align-items: start; }
@@ -324,6 +336,8 @@ s { text-decoration-thickness: 1px; color: var(--dim); }
 .cmp-diff { display: grid; gap: 4px; min-width: 0; align-self: start; }
 .why { color: var(--dim); }
 .is-ask .why, .is-ask .pair .to { color: var(--ask); }
+.reply { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 10px 10px 16px; border-radius: var(--r-btn); border: 1px solid var(--line); background: var(--sheet); }
+.reply p { flex: 1 1 200px; }
 .is-same { min-height: 56px; color: var(--dim); }
 .is-same strong { font-weight: 400; }
 .seg-s { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border: 1px solid var(--line); border-radius: var(--r-btn); background: var(--sheet); overflow: hidden; }
@@ -368,6 +382,11 @@ s { text-decoration-thickness: 1px; color: var(--dim); }
 .mini td { padding: 7px 12px 7px 0; border-top: 1px solid var(--line); }
 
 .tpl .detail .win-foot { padding-top: 0; border: 0; }
+.tpl-sum { padding: 0 24px 12px; font-weight: 500; }
+.fixes { flex-basis: 100%; margin-top: 8px; border-top: 1px solid var(--line); }
+.fixes li { display: flex; align-items: center; gap: 16px; min-height: 44px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.fixes .link { min-height: 44px; min-width: 76px; }
+.fixes span { color: var(--error); }
 .rep-head + .paper { margin-top: 16px; }
 .tpl .detail .win-body { padding-bottom: 16px; }
 
@@ -489,7 +508,11 @@ dialog .win-head h2 { font: 500 22px/28px var(--serif); }
   .win-foot .btn { flex: 1 1 auto; }
   .btn kbd { display: none; }
   .push { margin-left: 0; }
-  input, .add input, .edit input, .letter { font-size: 16px; line-height: 22px; }
+  input, .add input, .edit input, .letter, .letter-doc textarea { font-size: 16px; line-height: 24px; }
+  .tpl-sum { padding: 0 16px 12px; }
+  .away .btn { width: 100%; }
+  .reply { grid-column: 1 / -1; padding: 12px; }
+  .reply .btn { width: 100%; }
   .line { flex-wrap: wrap; padding: 12px 16px; gap: 4px 14px; }
   .line:not(.slim) .line-main { flex-basis: 100%; }
   .line-note { flex: 1; text-align: left; }

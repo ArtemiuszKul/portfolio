@@ -76,7 +76,7 @@
     uploads: [], openGroup: null, hold: {}, version: 0, loading: false, reading: false,
     tpl: { price: [{ id: "20417", val: "14,20" }, { id: "41055", val: "225" }], vat: [], name: [], ean: [], archive: [] },
     route: { mail: false, ask: false, file: false },
-    todos: loadTodos(), sheet: null, open: {}, col: null, flash: null, fileError: "",
+    todos: loadTodos(), sheet: null, open: {}, col: null, flash: null, fileError: "", goRow: null, tplFix: false,
   };
 
   function loadTodos() {
@@ -155,7 +155,6 @@
     if (!task.items || task.dbKey !== dbKey()) {
       task.items = C.compare(D.files[task.file].rows, db(), sameValue);
       task.dbKey = dbKey();
-      task.letterEdit = null;
     }
     return task.items;
   }
@@ -222,12 +221,75 @@
     return points;
   }
 
-  function letterOf(task) {
-    if (task.letterEdit) return task.letterEdit;
-    const points = questionsOf(task);
+  /* The letter is made of parts: greeting, one part per question, signature. What a person has edited stays,
+     separately for each language; untouched parts follow the decisions in the table.
+     draft.q[key] = { text, base }: base is the generated wording the edit was made from. */
+  function draftOf(task) {
+    const all = task.draft || (task.draft = {});
+    return all[lang()] || (all[lang()] = { q: {} });
+  }
+  function letterParts(task) {
+    const d = draftOf(task);
+    const list = questionsOf(task);
     const head = { file: D.files[task.file].name, changes: many(countOf(task).use, "changes") };
-    if (!points.length) return t("letter.clear", head) + "\n\n" + t("letter.end");
-    return t("letter.start", head) + "\n\n" + points.map((p, n) => n + 1 + ". " + p.text).join("\n") + "\n\n" + t("letter.end");
+    const auto = { intro: t(list.length ? "letter.start" : "letter.clear", head), end: t("letter.end") };
+    const now = new Set(list.map((q) => q.key));
+    return {
+      auto: auto,
+      intro: d.intro === undefined ? auto.intro : d.intro,
+      end: d.end === undefined ? auto.end : d.end,
+      list: list.map((q) => {
+        const e = d.q[q.key];
+        return { key: q.key, auto: q.text, text: e ? e.text : q.text, fresh: e && e.base !== q.text ? q.text : "" };
+      }),
+      out: Object.keys(d.q).filter((k) => !now.has(k)).map((k) => ({ key: k, text: d.q[k].text })),
+    };
+  }
+  function letterText(task) {
+    const p = letterParts(task);
+    const points = p.list.filter((q) => q.text.trim()).map((q, n) => n + 1 + ". " + q.text.trim()).join("\n");
+    return [p.intro.trim(), points, p.end.trim()].filter(Boolean).join("\n\n");
+  }
+  function editLetter(task, part, value) {
+    const d = draftOf(task);
+    const p = letterParts(task);
+    if (part === "intro" || part === "end") {
+      if (value === p.auto[part]) delete d[part];
+      else d[part] = value;
+      return;
+    }
+    const q = p.list.find((x) => x.key === part);
+    if (!q) return;
+    if (value === q.auto) delete d.q[part];
+    else d.q[part] = { text: value, base: d.q[part] ? d.q[part].base : q.auto };
+  }
+
+  // ---- Answers of the client ---------------------------------------------------
+  // After "Send" the task remembers which questions were asked. A question is closed as soon as its row has a decision.
+  const rowsOfQuestion = (task, key) => itemsOf(task).filter((i) => i.key === key || "twin" + i.twin === key);
+  const pendingOf = (task) => {
+    const asked = task.sent || [];
+    return questionsOf(task).filter((q) => asked.includes(q.key));
+  };
+  // The demo answer to a question: words, the row it is about and the decision it leads to.
+  function replyOf(task) {
+    if (!task.waiting || !task.reply) return null;
+    const q = pendingOf(task).find((x) => x.key === task.reply);
+    if (!q) return null;
+    const rows = rowsOfQuestion(task, q.key);
+    const i = rows[rows.length - 1]; // of two prices with one ID the last one is right
+    const d = i.diffs[0] || {};
+    const use = i.canUse && ["twice", "unknown", "new", ""].includes(i.reason || "");
+    const text = t("reply." + (i.reason === "unknown" && !i.near ? "unknown0" : i.reason || "other"), { from: show(d.field, d.from), to: show(d.field, d.to), near: i.near ? i.near.id : "" });
+    return { item: i, value: use ? "use" : "keep", text: text, label: t(use ? "cmp.use" : "cmp.keep") + (d.field && !i.isNew ? " " + show(d.field, use ? d.to : d.from) : "") };
+  }
+  function nextReply(task) {
+    const left = pendingOf(task);
+    task.reply = left.length ? left[0].key : null;
+    if (task.waiting && task.sent && !left.length) {
+      task.waiting = false;
+      toast(t("reply.allIn"));
+    }
   }
 
   function decide(task, key, value) {
@@ -236,8 +298,11 @@
     item.decision = value;
     // Two rows with one ID: only one of them can win.
     if (item.twin && value === "use") itemsOf(task).forEach((i) => { if (i.twin === item.twin && i !== item) i.decision = "keep"; });
-    task.letterEdit = null;
     S.route.ask = true;
+    // Decided by hand while we were waiting: that question is closed, the others stay.
+    if (task.waiting && task.sent && (!task.reply || !pendingOf(task).some((q) => q.key === task.reply))) {
+      if (task.reply || !pendingOf(task).length) nextReply(task);
+    }
     S.flash = item.near ? item.near.id : item.id;
     // The row may leave the current filter: the focus goes to the next one, or back to the filter.
     const at = $$(".cmp-row").findIndex((r) => r.dataset.row === key);
@@ -324,11 +389,18 @@
     const lead = leadOf(tables, open);
     const rest = wait.filter((w) => !lead || w.href !== lead.href);
     const todos = S.todos.filter((x) => !x.done);
+    const away = S.tasks.filter((x) => x.waiting && !x.finished);
     return html`<div class="today">
       <p class="hello">${tables.length ? tHtml("today.line", { mails: mailLink, tables: link("#/tasks", many(tables.length, "tables")), questions: link("#/tasks", many(asks, "rows")) }) : tHtml("today.calm", { mails: mailLink })}</p>
       <div class="today-col">${lead && leadBox(lead)}
       <section class="win wait"><div class="win-head"><h2>${t(lead ? "today.also" : "today.wait")}</h2></div>
-        ${rest.length ? html`<ul class="lines">${rest.map((w) => html`<li><a class="line" href="${w.href}" data-nav data-key="w${w.href}"><span class="line-main"><strong>${w.title}</strong><span class="quiet">${w.who}</span></span><span class="line-note">${w.note}</span><span class="go">${w.go}</span></a></li>`)}</ul>` : html`<p class="quiet pad">${t("today.waitNone")}</p>`}</section></div>
+        ${rest.length ? html`<ul class="lines">${rest.map((w) => html`<li><a class="line" href="${w.href}" data-nav data-key="w${w.href}"><span class="line-main"><strong>${w.title}</strong><span class="quiet">${w.who}</span></span><span class="line-note">${w.note}</span><span class="go">${w.go}</span></a></li>`)}</ul>` : html`<p class="quiet pad">${t("today.waitNone")}</p>`}</section>
+      ${away.length > 0 && html`<section class="win away"><div class="win-head"><h2>${t("reply.title")}</h2></div><ul class="lines">${away.map((x) => {
+        const r = replyOf(x);
+        const left = x.sent ? pendingOf(x).length : 1;
+        return html`<li class="line"><span class="line-main"><strong>${client(x).name}</strong><span class="quiet">${t("reply.sentAt", { t: x.sentAt, questions: many(left, "questions") })}</span>${r && html`<span class="said">${client(x).person}: ${r.text}</span>`}</span>
+          ${r ? html`<button type="button" class="btn" data-do="to-row" data-id="${x.id}" data-val="${r.item.key}" data-key="row${x.id}">${t("reply.toRow", { n: r.item.row })}</button>` : x.sent ? html`<button type="button" class="btn" data-do="reply" data-id="${x.id}" data-key="rep${x.id}">${t("reply.show")}</button>` : html`<a class="go" href="#/mail/${x.id}">${t("today.open")}</a>`}</li>`;
+      })}</ul></section>`}</div>
       <div class="today-col"><section class="win data-win"><div class="win-head"><h2>${t("today.data")}</h2></div>
         <ul class="lines">${S.imports.map((i) => html`<li><a class="line slim" href="#/security/${i.id}"><span class="line-main"><strong>${importName(i)}</strong><span class="quiet">${importTime(i)}</span></span>${state(verdictOf(i))}</a></li>`)}</ul></section>
       <section class="win todo-win"><div class="win-head"><h2>${t("head.todo")}</h2></div><div class="pad">
@@ -344,7 +416,8 @@
       const asks = itemsOf(x).filter((i) => i.kind !== "same" && i.decision === "ask");
       const item = asks.find((i) => i.reason === "jump") || asks.find((i) => i.diffs.length && !i.isNew);
       const demo = x.id === "m1";
-      const steps = [["#/mail/" + x.id, t("today.r1"), demo ? S.route.mail : !mailBy(x.id).unread], ["#/tasks/" + x.id, t("today.r2", { rows: many(D.files[x.file].rows.length, "rows") }), demo ? S.route.ask : false], ["#/tasks/" + x.id, t("today.r3"), false]];
+      const clear = !asks.length; // every question is settled, only the download is left
+      const steps = [["#/mail/" + x.id, t("today.r1"), clear || (demo ? S.route.mail : !mailBy(x.id).unread)], ["#/tasks/" + x.id, t("today.r2", { rows: many(D.files[x.file].rows.length, "rows") }), clear || (demo && S.route.ask)], ["#/tasks/" + x.id, t("today.r3"), false]];
       const d = item && item.diffs[0];
       return { href: "#/tasks/" + x.id, who: client(x).name, what: D.files[x.file].name, steps: steps, item: item && { no: item.row, name: tr(item.name), pair: pair(show(d.field, d.from), show(d.field, d.to)), why: reasonOf(item), fate: t("today.fate") } };
     }
@@ -467,6 +540,7 @@
     const lines = tpl.changes.concat(tpl.fresh);
     const prod = S.imports[0];
     const questions = questionsOf(task).length;
+    const reply = replyOf(task);
     const row = (i) => {
       const same = i.kind === "same";
       const ask = !same && i.decision === "ask";
@@ -478,7 +552,8 @@
         <span class="no ${ask ? "is-mark" : ""}">${i.row}</span>
         <span class="cmp-name"><strong>${tr(i.name)}</strong><span class="quiet">${[i.id || t("cmp.noId")].concat(i.isNew ? [] : i.diffs.map((d) => t("cmp." + d.field).toLowerCase().replace("vat", "VAT").replace("ндс", "НДС"))).join(", ")}</span></span>
         <span class="cmp-diff">${i.isNew ? pair("–", i.decision === "keep" ? html`<s>${fresh}</s>` : fresh) : i.diffs.map(values)}${reasonOf(i) && html`<span class="why">${reasonOf(i)}</span>`}</span>
-        ${!same && html`<span class="seg seg-s" role="group" aria-label="${t("cmp.decision")}">${btn("use", t("cmp.use"))}${btn("keep", t("cmp.keep"))}${btn("ask", t("cmp.askBtn"))}</span>`}</li>`;
+        ${!same && html`<span class="seg seg-s" role="group" aria-label="${t("cmp.decision")}">${btn("use", t("cmp.use"))}${btn("keep", t("cmp.keep"))}${btn("ask", t("cmp.askBtn"))}</span>`}
+        ${reply && reply.item === i && html`<div class="reply"><p><strong>${client(task).person}</strong> ${reply.text}</p><button type="button" class="btn" data-do="confirm" data-id="${task.id}" data-key="confirm">${reply.label}</button></div>`}</li>`;
     };
     return html`<div class="split cmp">
       <section class="win cmp-win"><div class="win-head tall"><a class="back show" href="#/tasks" aria-label="${t("head.back")}">${icon("back")}</a><div class="file-title"><h2>${f.name}</h2><p class="quiet">${client(task).name}. ${t("cmp.with", { name: importName(prod), time: dbKey() ? t("cmp.prev") : importTime(prod) })}</p></div></div>
@@ -489,9 +564,21 @@
         ${task.tab === "template" ? html`<div class="win-body pad grow" data-scroll="res${task.id}">${lines.length ? html`${paperSheet(tplHead(), lines.map(tplLine), { key: "tpl" + task.id, label: t("cmp.template"), tight: true, flash: S.flash })}<p class="quiet small">${t("cmp.templateHint")}</p>` : html`<p class="quiet">${t("cmp.templateNone")}</p>`}
           ${c.ask > 0 && html`<p class="held is-mark small">${t("cmp.held", { rows: many(c.ask, "rows") })}</p>`}</div>
           <div class="win-foot"><button type="button" class="btn btn-hot" data-do="cmp-get" data-id="${task.id}" data-key="cmpget" ${!lines.length && new Raw("disabled")}>${icon("down")}${t("cmp.get")}</button><button type="button" class="btn push" data-do="finish" data-id="${task.id}" data-key="finish">${task.finished ? t("mail.undone") : t("cmp.finish")}<kbd>E</kbd></button></div>`
-        : html`<div class="win-body pad grow"><textarea class="paper letter" id="letter" data-letter="${task.id}" data-key="letter" aria-label="${t("cmp.letter")}" spellcheck="false">${letterOf(task)}</textarea></div>
+        : html`<div class="win-body pad grow" data-scroll="res${task.id}">${letterView(task)}</div>
           <div class="win-foot"><button type="button" class="btn btn-hot" data-do="send" data-id="${task.id}" data-key="send">${t("cmp.send")}</button><button type="button" class="btn" data-do="copy" data-key="copy">${t("cmp.copy")}</button></div>`}</section>
     </div>`;
+  }
+
+  const area = (part, text, label) => html`<textarea rows="1" data-part="${part}" data-key="part${part}" aria-label="${label}" spellcheck="false">${text}</textarea>`;
+  function letterView(task) {
+    const p = letterParts(task);
+    let n = 0;
+    return html`${task.waiting && task.sent && html`<p class="small">${t("reply.sentAt", { t: task.sentAt, questions: many(pendingOf(task).length, "questions") })} ${!replyOf(task) && html`<button type="button" class="link" data-do="reply" data-id="${task.id}">${t("reply.show")}</button>`}</p>`}
+      <div class="paper letter-doc" id="letter">${area("intro", p.intro, t("letter.partIntro"))}
+        ${p.list.length > 0 && html`<ol>${p.list.map((q) => html`<li><span class="no">${q.text.trim() ? ++n : ""}</span>${area(q.key, q.text, t("letter.partQ"))}
+          ${q.fresh && html`<div class="fresh"><p>${t("letter.changed")} ${q.fresh}</p><button type="button" class="link" data-do="q-mine" data-val="${q.key}">${t("letter.mine")}</button><button type="button" class="link" data-do="q-new" data-val="${q.key}">${t("letter.take")}</button></div>`}</li>`)}</ol>`}
+        ${area("end", p.end, t("letter.partEnd"))}</div>
+      ${p.out.length > 0 && html`<section class="left-out"><h3 class="sub first">${t("letter.out")}</h3><ul>${p.out.map((q) => html`<li><span>${q.text}</span><button type="button" class="link" data-do="q-back" data-val="${q.key}">${t("letter.back")}</button></li>`)}</ul></section>`}`;
   }
 
   V.imports = function () {
@@ -551,10 +638,29 @@
   const tplNow = (kind, c) => (c.rec ? (kind === "archive" ? "" : show(kind, c.rec[kind])) : "");
   // 225 is shown as 225.00, but nothing is rounded silently: 14.205 stays as typed.
   const tplVal = (kind, r, c) => (kind === "price" && typeof c.value === "number" && Math.round(c.value * 100) / 100 === c.value ? c.value.toFixed(2).replace(".", lang() === "en" ? "." : ",") : r.val);
-  const tplCount = (kind) => {
-    const all = S.tpl[kind].map((r) => tplCheck(kind, r, S.tpl[kind]));
-    return { a: all.filter((c) => c.state === "ok").length, b: all.filter((c) => c.state === "bad" || c.state === "wait").length };
-  };
+  // Empty lines do not count; a line equal to the system is skipped, a line with a mistake has to be fixed.
+  function tplCount(kind) {
+    const out = { filled: 0, ready: 0, same: 0, bad: [] };
+    S.tpl[kind].forEach((r, i) => {
+      const c = tplCheck(kind, r, S.tpl[kind]);
+      if (c.state === "empty") return;
+      out.filled++;
+      if (c.state === "ok") out.ready++;
+      else if (c.state === "same") out.same++;
+      else out.bad.push({ i: i, note: c.note || t("tpl.noId"), cell: c.rec && !c.twice ? "val" : "id" });
+    });
+    return out;
+  }
+  function tplSum(n) {
+    if (!n.filled) return t("tpl.start");
+    return [n.ready ? t("tpl.goes", { a: n.ready, b: n.filled }) : t("tpl.nothing"), n.same ? t("tpl.skipped", { n: n.same }) : ""].filter(Boolean).join(" ");
+  }
+  function tplAct(kind, n) {
+    const get = (label, hot) => html`<button type="button" class="btn ${hot ? "btn-hot" : ""}" data-do="tpl-get" data-id="${kind}" data-key="tplget" ${!n.ready && new Raw("disabled")}>${icon("down")}${label}</button>`;
+    return html`${n.bad.length ? html`<button type="button" class="btn btn-hot" data-do="tpl-fix" data-key="tplfix" aria-expanded="${String(!!S.tplFix)}">${t("tpl.fix", { rows: many(n.bad.length, "rows") })}</button>${n.ready > 0 && get(t("tpl.onlyReady", { n: n.ready }), false)}` : get(t("cmp.get"), true)}
+      <button type="button" class="btn push" data-do="tpl-clear" data-id="${kind}">${t("tpl.clear")}</button>
+      ${n.bad.length > 0 && S.tplFix && html`<ul class="fixes">${n.bad.map((b) => html`<li><button type="button" class="link" data-do="tpl-cell" data-i="${b.i}" data-val="${b.cell}">${upper(t("cmp.row", { n: b.i + 2 }))}</button><span>${b.note}</span></li>`)}</ul>`}`;
+  }
   const badCell = (c) => (c.state !== "bad" ? "" : !c.rec || c.twice ? "id" : "val");
   const tplRow = (kind, r, i) => {
     const c = tplCheck(kind, r, S.tpl[kind]);
@@ -571,6 +677,7 @@
   V.templates = function () {
     const kind = TPL.includes(S.param) ? S.param : "price";
     const rows = tplPad(kind);
+    const count = tplCount(kind);
     const ready = S.tasks.filter((x) => x.type === "data" && !x.finished);
     const cols = [t("tpl.id"), t("tpl.product")].concat(kind === "archive" ? [] : [t("tpl.now"), t("tpl.new")], t("tpl.check"));
     return html`<div class="split tpl">
@@ -581,7 +688,7 @@
       <section class="win detail"><div class="win-body pad-l" data-scroll="tpl${kind}"><header class="rep-head"><h2>${t("tpl." + kind)}</h2><p class="quiet">${t("tpl.hint")}</p></header>
         <p class="jumps phone"><button type="button" class="btn" data-do="to-files">${t("tpl.others")}</button></p>
         <div class="paper sheet-paper edit ${kind === "price" || kind === "vat" ? "nums" : ""}"><table><thead><tr><td class="no"></td>${cols.map((c) => html`<th scope="col">${c}</th>`)}</tr></thead><tbody id="tpl-rows" data-kind="${kind}">${rows.map((r, i) => tplRow(kind, r, i))}</tbody></table></div></div>
-        <div class="win-foot"><button type="button" class="btn btn-hot" data-do="tpl-get" data-id="${kind}" data-key="tplget">${icon("down")}${t("cmp.get")}</button><span class="quiet" id="tpl-count" aria-live="polite">${t("tpl.count", tplCount(kind))}</span><button type="button" class="btn push" data-do="tpl-clear" data-id="${kind}">${t("tpl.clear")}</button></div></section></div>`;
+        <p class="tpl-sum" id="tpl-sum" aria-live="polite">${tplSum(count)}</p><div class="win-foot" id="tpl-act">${tplAct(kind, count)}</div></section></div>`;
   };
 
   function checkText(c) {
@@ -651,7 +758,21 @@
         if (caret !== null && again.setSelectionRange) try { again.setSelectionRange(caret, caret); } catch (e) {}
       }
     }
+    $$("textarea[data-part]").forEach(grow);
+    if (S.goRow) {
+      const row = $('.cmp-row[data-row="' + S.goRow + '"]');
+      S.goRow = null;
+      if (row) {
+        row.focus({ preventScroll: true });
+        row.scrollIntoView({ block: "center" });
+      }
+    }
     drawMap();
+  }
+  // A text field as high as its text
+  function grow(el) {
+    el.style.height = "0";
+    el.style.height = el.scrollHeight + "px";
   }
 
   // Long titles do not fit next to the buttons on a phone, so it gets the short ones.
@@ -987,19 +1108,65 @@
       render();
     },
     send: (el) => {
-      taskBy(el.dataset.id).waiting = true;
+      const x = taskBy(el.dataset.id);
+      const now = new Date();
+      x.waiting = true;
+      x.reply = null;
+      x.sentAt = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+      if (x.file) {
+        x.sent = questionsOf(x).map((q) => q.key);
+        if (!x.sent.length) x.waiting = false; // nothing was asked, nothing to wait for
+      }
       closeSheet();
       toast(t("cmp.sent"));
       render();
     },
     copy: () => {
-      const box = $("#letter", S.sheet ? sheet : document);
+      const text = S.sheet ? $("#letter", sheet).value : letterText(taskBy(S.param));
       const ok = () => toast(t("cmp.copied"));
-      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(box.value).then(ok, () => box.select());
-      else {
+      const byHand = () => {
+        const box = document.createElement("textarea");
+        box.value = text;
+        (S.sheet ? sheet : document.body).appendChild(box);
         box.select();
         if (document.execCommand("copy")) ok();
-      }
+        box.remove();
+      };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(ok, byHand);
+      else byHand();
+    },
+    "q-mine": (el) => {
+      const task = taskBy(S.param);
+      draftOf(task).q[el.dataset.val].base = questionsOf(task).find((q) => q.key === el.dataset.val).text;
+      render();
+    },
+    "q-new": (el) => { delete draftOf(taskBy(S.param)).q[el.dataset.val]; render(); },
+    "q-back": (el) => {
+      const task = taskBy(S.param);
+      const rows = rowsOfQuestion(task, el.dataset.val);
+      if (!rows.length) delete draftOf(task).q[el.dataset.val]; // the row no longer differs from the system
+      rows.forEach((i) => { i.decision = "ask"; });
+      render();
+    },
+    reply: (el) => {
+      const x = taskBy(el.dataset.id);
+      nextReply(x);
+      if (S.view === "tasks" && replyOf(x)) S.goRow = replyOf(x).item.key;
+      S.cmpFilter = "all";
+      render();
+    },
+    "to-row": (el) => {
+      S.goRow = el.dataset.val;
+      S.cmpFilter = "all";
+      go("tasks", el.dataset.id);
+    },
+    confirm: (el) => {
+      const x = taskBy(el.dataset.id);
+      const r = replyOf(x);
+      decide(x, r.item.key, r.value);
+      const next = replyOf(x);
+      if (next) S.goRow = next.item.key;
+      render();
     },
     pick: () => $("#file").click(),
     sample: () => takeFile(sampleFile()),
@@ -1014,10 +1181,16 @@
     "tpl-get": (el) => {
       const kind = el.dataset.id;
       const rows = S.tpl[kind].map((r) => tplCheck(kind, r, S.tpl[kind])).filter((c) => c.state === "ok").map((c) => [c.rec.id, c.value]);
-      if (!rows.length) return toast(t("tpl.none"));
+      if (!rows.length) return;
       save("import_" + kind + ".xlsx", [{ name: t("tpl." + kind), rows: [["ID", kind === "archive" ? t("tpl.archiveCol") : t("cmp." + kind)]].concat(rows), widths: [12, 30] }]);
     },
-    "tpl-clear": (el) => { S.tpl[el.dataset.id] = []; render(); },
+    "tpl-fix": () => { S.tplFix = !S.tplFix; render(); },
+    "tpl-cell": (el) => {
+      const cell = $('[data-tpl="' + el.dataset.val + '"][data-i="' + el.dataset.i + '"]');
+      cell.focus();
+      cell.scrollIntoView({ block: "center", inline: "nearest" });
+    },
+    "tpl-clear": (el) => { S.tpl[el.dataset.id] = []; S.tplFix = false; render(); },
     hold: (el) => {
       const imp = S.imports.find((i) => i.id === el.dataset.id);
       const real = verifyOf(imp).verdict;
@@ -1116,12 +1289,20 @@
       $(".p-note", line).textContent = c.note;
       $$("[data-tpl]", line).forEach((e) => e.setAttribute("aria-invalid", String(badCell(c) === e.dataset.tpl)));
     });
-    $("#tpl-count").textContent = t("tpl.count", tplCount(kind));
+    const count = tplCount(kind);
+    $("#tpl-sum").textContent = tplSum(count);
+    $("#tpl-act").innerHTML = put(tplAct(kind, count));
   }
   document.addEventListener("input", (e) => {
     const el = e.target;
     if (el.id === "find") drawFound(el.value);
-    if (el.dataset.letter) taskBy(el.dataset.letter).letterEdit = el.value;
+    if (el.dataset.part) {
+      editLetter(taskBy(S.param), el.dataset.part, el.value);
+      grow(el);
+      // An emptied question leaves the numbering. No render here: it would take the focus away while typing.
+      let n = 0;
+      $$("#letter li").forEach((li) => { $(".no", li).textContent = $("textarea", li).value.trim() ? ++n : ""; });
+    }
     if (el.dataset.tpl) {
       S.tpl[$("#tpl-rows").dataset.kind][Number(el.dataset.i)][el.dataset.tpl] = el.value;
       patchTemplate();
@@ -1237,12 +1418,12 @@
     resizeTimer = setTimeout(() => {
       drawTitle();
       drawMap();
+      $$("textarea[data-part]").forEach(grow);
     }, 120);
   });
   let started = false;
   document.addEventListener("langchange", () => {
     if (S.sheet) closeSheet();
-    S.tasks.forEach((x) => { x.letterEdit = null; });
     if (started) return render();
     started = true;
     route(true);

@@ -28,6 +28,8 @@
 }
 * { box-sizing: border-box; }
 html { background: var(--page); color-scheme: light; }
+/* common.js leaves room for the sticky header of ordinary pages; there is none here */
+html:root { scroll-padding-top: var(--demo-bar-h, 0px); }
 body { margin: 0; background: var(--page); color: var(--text); font: 15px/22px var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
 h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
@@ -481,7 +483,7 @@ dialog .win-head h2 { font: 500 22px/28px var(--serif); }
   .pad-l > .jumps { padding: 12px 0; }
   .desk { display: none; }
   .map { margin: 8px 0; }
-  .result, .list-win { scroll-margin-top: calc(var(--demo-bar-h, 0px) + 12px); }
+  .result, .list-win { scroll-margin-top: 12px; }
   .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
   .sheet-todo { margin: auto; }
   .col .win-head { padding: 0; border: 0; }

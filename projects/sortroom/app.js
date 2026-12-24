@@ -401,14 +401,14 @@
       <p class="hello">${tables.length ? tHtml("today.line", { mails: mailLink, tables: link("#/tasks", many(tables.length, "tables")), questions: link("#/tasks", many(asks, "rows")) }) : tHtml("today.calm", { mails: mailLink })}</p>
       <div class="today-col">${lead && leadBox(lead)}
       <section class="win wait"><div class="win-head"><h2>${t(lead ? "today.also" : "today.wait")}</h2></div>
-        ${rest.length ? html`<ul class="lines">${rest.map((w) => html`<li><a class="line" href="${w.href}" data-nav data-key="w${w.href}"><span class="line-main"><strong>${w.title}</strong><span class="quiet">${w.who}</span></span><span class="line-note">${w.note}</span><span class="go">${w.go}</span></a></li>`)}</ul>` : html`<p class="quiet pad">${t("today.waitNone")}</p>`}</section>
-      ${away.length > 0 && html`<section class="win away"><div class="win-head"><h2>${t("reply.title")}</h2></div><ul class="lines">${away.map((x) => {
+        ${rest.length ? html`<ul class="lines">${rest.map((w) => html`<li><a class="line" href="${w.href}" data-nav data-key="w${w.href}"><span class="line-main"><strong>${w.title}</strong><span class="quiet">${w.who}</span></span><span class="line-note">${w.note}</span><span class="go">${w.go}</span></a></li>`)}</ul>` : html`<p class="quiet pad">${t("today.waitNone")}</p>`}</section></div>
+      <div class="today-col">${away.length > 0 && html`<section class="win away"><div class="win-head"><h2>${t("reply.title")}</h2></div><ul class="lines">${away.map((x) => {
         const r = replyOf(x);
         const left = x.sent ? pendingOf(x).length : 1;
         return html`<li class="line"><span class="line-main"><strong>${client(x).name}</strong><span class="quiet">${t("reply.sentAt", { t: x.sentAt, questions: many(left, "questions") })}</span>${r && html`<span class="said">${client(x).person}: ${r.text}</span>`}</span>
           ${r ? html`<button type="button" class="btn" data-do="to-row" data-id="${x.id}" data-val="${r.item.key}" data-key="row${x.id}">${t("reply.toRow", { n: r.item.row })}</button>` : x.sent ? html`<button type="button" class="btn" data-do="reply" data-id="${x.id}" data-key="rep${x.id}">${t("reply.show")}</button>` : html`<a class="go" href="#/mail/${x.id}">${t("today.open")}</a>`}</li>`;
-      })}</ul></section>`}</div>
-      <div class="today-col"><section class="win data-win"><div class="win-head"><h2>${t("today.data")}</h2></div>
+      })}</ul></section>`}
+      <section class="win data-win"><div class="win-head"><h2>${t("today.data")}</h2></div>
         <ul class="lines">${S.imports.map((i) => html`<li><a class="line slim" href="#/security/${i.id}"><span class="line-main"><strong>${importName(i)}</strong><span class="quiet">${importTime(i)}</span></span>${state(verdictOf(i))}</a></li>`)}</ul></section>
       <section class="win todo-win"><div class="win-head"><h2>${t("head.todo")}</h2></div><div class="pad">
         ${todos.length ? html`<ul class="todo">${todos.slice(0, 2).map((x) => todoItem(x, "t"))}</ul>` : html`<p class="quiet">${t("todo.none")}</p>`}

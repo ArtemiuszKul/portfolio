@@ -173,6 +173,8 @@ s { text-decoration-thickness: 1px; color: var(--dim); }
 .lead-steps li svg { width: 16px; height: 16px; }
 .lead-steps .is-done svg { color: var(--ok); }
 
+.away .line { flex-wrap: wrap; gap: 8px 16px; padding-bottom: 16px; }
+.away .line-main { flex-basis: 100%; }
 .away .line:hover { background: none; }
 .said { margin-top: 4px; }
 .todo li { display: flex; align-items: center; gap: 6px; }
